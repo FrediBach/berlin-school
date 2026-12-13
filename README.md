@@ -13,6 +13,8 @@ npm run dev
 
 Open the local URL printed by Vite. Press **Play** to start the audio engine. The initial song, *Nachtfahrt*, runs for 64 bars at 96 BPM in D minor.
 
+During playback, the gold ring shows the stereo mix from bass at the bottom to treble at the top. The contours move in time with the song and respond to the strength of each frequency range. Pause or enable reduced motion on your device to keep the artwork still.
+
 ## Compose a song
 
 - **Generate** changes the composition and every automatic voice. It keeps your tempo, key, scale, length, mix and manual choices. Click the seed beneath the title to enter a specific number or name the song.

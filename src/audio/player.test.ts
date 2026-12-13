@@ -14,9 +14,10 @@ vi.mock('./rack', () => ({
 }))
 
 class Clock {
+  sampleRate = 48000
   get currentTime() { return Date.now() / 1000 }
   createChannelSplitter() { return { connect() {} } }
-  createAnalyser() { return {} }
+  createAnalyser() { return { frequencyBinCount: 512 } }
   async resume() {}
   async close() {}
 }
@@ -35,6 +36,41 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+})
+
+it('maps both output channels into low-to-high bands and clears stale levels on silence or pause', async () => {
+  const left = new Uint8Array(512)
+  const right = new Uint8Array(512)
+  vi.stubGlobal('AudioContext', class extends Clock {
+    channel = 0
+    createAnalyser() {
+      const bins = this.channel++ === 0 ? left : right
+      return { frequencyBinCount: bins.length, getByteFrequencyData: (data: Uint8Array) => data.set(bins) }
+    }
+  })
+  const player = new Player()
+  const bands = new Float32Array(48)
+  await player.play(song, 0)
+  // Each FFT bin spans 46.875 Hz at this sample rate.
+  left[2] = 128
+  right[96] = 255
+  player.readSpectrum(bands)
+  expect(Math.max(...bands.slice(0, 12))).toBeCloseTo(128 / 255)
+  expect(Math.max(...bands.slice(12, 30))).toBe(0)
+  expect(Math.max(...bands.slice(30))).toBe(1)
+
+  left.fill(0)
+  right.fill(0)
+  player.readSpectrum(bands)
+  expect(bands.every(level => level === 0)).toBe(true)
+
+  left[2] = 255
+  player.readSpectrum(bands)
+  expect(Math.max(...bands)).toBe(1)
+  player.pause()
+  player.readSpectrum(bands)
+  expect(bands.every(level => level === 0)).toBe(true)
+  player.dispose()
 })
 
 it('keeps the playhead stable through live mix and tempo changes', async () => {

@@ -142,7 +142,7 @@ export function Deck(props: Props) {
   return (
     <section aria-label="Playback" className="panel deck">
       <div className="display">
-        <SignalLandscape seed={settings.seed} />
+        <SignalLandscape seed={settings.seed} beat={playing ? beat : null} readSpectrum={transport.readSpectrum} />
         <Identification {...props} />
         <div className="position">
           <span>{clock(beat)}</span>

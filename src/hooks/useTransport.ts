@@ -48,6 +48,10 @@ export function useTransport(song: Song) {
     setBeat(position)
   }, [song.totalBeats])
 
+  const readSpectrum = useCallback((bands: Float32Array<ArrayBuffer>) => {
+    player.current?.readSpectrum(bands)
+  }, [])
+
   function pause() {
     const engine = player.current
     if (engine) {
@@ -75,7 +79,7 @@ export function useTransport(song: Song) {
     }
   }
 
-  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, error, levels }
+  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, error, levels, readSpectrum }
 }
 
 export type Transport = ReturnType<typeof useTransport>

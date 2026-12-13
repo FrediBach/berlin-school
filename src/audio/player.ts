@@ -10,6 +10,9 @@ function meters(output: AudioNode) {
   const data = new Float32Array(1024)
   channels.forEach((analyser, ch) => {
     analyser.fftSize = data.length
+    analyser.minDecibels = -78
+    analyser.maxDecibels = -20
+    analyser.smoothingTimeConstant = .35
     splitter.connect(analyser, ch)
   })
   const peak = (analyser: AnalyserNode) => {
@@ -18,14 +21,36 @@ function meters(output: AudioNode) {
     for (const sample of data) max = Math.max(max, Math.abs(sample))
     return max
   }
-  return (): [number, number] => [peak(channels[0]), peak(channels[1])]
+  const left = new Uint8Array(channels[0].frequencyBinCount)
+  const right = new Uint8Array(channels[1].frequencyBinCount)
+  const binHz = output.context.sampleRate / data.length
+  function readSpectrum(bands: Float32Array<ArrayBuffer>) {
+    channels[0].getByteFrequencyData(left)
+    channels[1].getByteFrequencyData(right)
+    // Space the display logarithmically from 45 Hz to 10 kHz. Narrow bass
+    // bands share a bin, and a hard-panned note can light up either channel.
+    const ratio = (Math.min(10000, output.context.sampleRate / 2) / 45) ** (1 / bands.length)
+    let edge = 45 / binHz
+    for (let i = 0; i < bands.length; i++) {
+      const start = Math.max(1, Math.round(edge))
+      edge *= ratio
+      const end = Math.min(left.length, Math.max(start + 1, Math.round(edge)))
+      let high = 0
+      for (let j = start; j < end; j++) high = Math.max(high, left[j], right[j])
+      bands[i] = high / 255
+    }
+  }
+  return {
+    levels: (): [number, number] => [peak(channels[0]), peak(channels[1])],
+    readSpectrum,
+  }
 }
 
 export class Player {
   private context?: AudioContext
   private song?: Song
   private rack?: Rack
-  private levels?: () => [number, number]
+  private meters?: ReturnType<typeof meters>
   private loop = false
   private running = false
   private request = 0
@@ -123,7 +148,12 @@ export class Player {
   }
 
   getLevels(): [number, number] {
-    return this.levels?.() ?? [0, 0]
+    return this.meters?.levels() ?? [0, 0]
+  }
+
+  readSpectrum(bands: Float32Array<ArrayBuffer>): void {
+    if (this.running && this.meters) this.meters.readSpectrum(bands)
+    else bands.fill(0)
   }
 
   isPlaying() {
@@ -141,7 +171,7 @@ export class Player {
     if (!ctx) return
     this.release()
     this.rack = createRack(ctx, song.settings)
-    this.levels = meters(this.rack.output)
+    this.meters = meters(this.rack.output)
     this.position = beat
     this.cursor = beat
     this.zero = ctx.currentTime + 0.025 - beat * 60 / song.settings.bpm
@@ -156,7 +186,7 @@ export class Player {
     this.running = false
     const rack = this.rack
     this.rack = undefined
-    this.levels = undefined
+    this.meters = undefined
     if (rack) {
       rack.fade(rack.output.context.currentTime, 0.02)
       window.setTimeout(rack.disconnect, 60)
