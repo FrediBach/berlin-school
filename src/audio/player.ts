@@ -1,4 +1,4 @@
-import { trackIds, type Song, type TrackId } from '../music/types'
+import { trackIds, type Settings, type Song, type TrackId } from '../music/types'
 import { resolveVoice } from '../music/voices'
 import { prepareMaster } from './master'
 import { createRack, type Rack } from './rack'
@@ -42,9 +42,42 @@ function meters(output: AudioNode) {
     }
   }
   return {
+    splitter,
     levels: (): [number, number] => [peak(channels[0]), peak(channels[1])],
     readSpectrum,
   }
+}
+
+interface Mix {
+  prepare: (settings: Settings, seed?: number) => Song
+  advance: (song: Song, beat: number) => void
+}
+
+interface Incoming {
+  song: Song
+  rack: Rack
+  zero: number
+  cursor: number
+}
+
+function fadeBeat(song: Song) {
+  return song.totalBeats - (song.settings.bars === 8 ? 4 : 8)
+}
+
+function retire(rack: Rack) {
+  rack.fade(rack.output.context.currentTime, 0.02)
+  window.setTimeout(rack.disconnect, 60)
+}
+
+function updateRack(rack: Rack, a: Settings, b: Settings) {
+  const changed = trackIds.filter(id =>
+    resolveVoice(a, id) !== resolveVoice(b, id)
+    || a.tracks[id].octave !== b.tracks[id].octave
+    || a.tracks[id].pattern !== b.tracks[id].pattern
+    || (id === 'lead' && a.leadStyle !== b.leadStyle))
+  if (changed.length) rack.releaseVoices(b, changed)
+  else rack.update(b)
+  return changed
 }
 
 export class Player {
@@ -53,6 +86,9 @@ export class Player {
   private rack?: Rack
   private meters?: ReturnType<typeof meters>
   private loop = false
+  private mix?: Mix
+  private next?: Incoming
+  private nextSeed?: number // Keep the same intro across a pause or scrub.
   private running = false
   private request = 0
   private position = 0
@@ -64,6 +100,7 @@ export class Player {
 
   async play(song: Song, beat: number) {
     this.pause()
+    if (this.song?.settings.seed !== song.settings.seed) this.nextSeed = undefined
     this.song = song
     this.position = beat >= song.totalBeats ? 0 : Math.max(0, beat)
     const request = this.request
@@ -98,14 +135,34 @@ export class Player {
 
   setLoop(loop: boolean) {
     if (loop === this.loop) return
+    if (loop) this.setMix(undefined)
     const beat = this.getBeat()
     this.loop = loop
     // Only rebuild if next cycle's downbeat may already be in the queue.
     if (this.running && this.rack && this.song && this.cursor >= this.song.totalBeats) this.begin(this.song, beat)
   }
 
+  setMix(mix: Mix | undefined) {
+    if (mix) this.setLoop(false)
+    this.mix = mix
+    if (mix) return
+    this.nextSeed = undefined
+    if (this.next) {
+      this.rack?.fade(this.next.rack.output.context.currentTime, 0.02, 1)
+      retire(this.next.rack)
+      this.next = undefined
+    }
+  }
+
+  getIncoming() {
+    if (this.next && this.context && this.context.currentTime >= this.next.zero) return this.next.song
+  }
+
   setSong(song: Song) {
     const old = this.song
+    // The project has caught up with the audio handoff. Keep its live voices.
+    if (old?.settings === song.settings) return
+    if (old?.settings.seed !== song.settings.seed) this.nextSeed = undefined
     const beat = this.getBeat()
     this.song = song
     if (!this.running || !this.rack || !old) {
@@ -119,27 +176,29 @@ export class Player {
       this.begin(song, beat % song.totalBeats)
       return
     }
+    if (this.next && this.mix) {
+      const next = this.next
+      const edited = this.mix.prepare(b, next.song.settings.seed)
+      const changed = updateRack(next.rack, next.song.settings, edited.settings)
+      next.song = edited
+      for (const id of changed) this.queueIncoming(next.cursor, true, id)
+    }
     if (a.bpm !== b.bpm || a.variation !== b.variation) {
       this.zero += beat * (60 / a.bpm - 60 / b.bpm)
+      if (a.bpm !== b.bpm && this.next) this.planFade(song, this.rack, this.next)
       window.clearTimeout(this.transition)
       this.transition = window.setTimeout(() => {
         if (!this.running || !this.rack || !this.song) return
         this.rack.releaseVoices(this.song.settings)
         this.cursor = this.getBeat()
+        if (this.next) {
+          this.next.rack.releaseVoices(this.next.song.settings)
+          this.next.cursor = 0
+        }
         this.tick(true)
       }, 180)
     }
-    const changed = trackIds.filter(id =>
-      resolveVoice(a, id) !== resolveVoice(b, id)
-      || a.tracks[id].octave !== b.tracks[id].octave
-      || a.tracks[id].pattern !== b.tracks[id].pattern
-      || (id === 'lead' && a.leadStyle !== b.leadStyle))
-    if (changed.length) {
-      this.rack.releaseVoices(b, changed)
-      for (const id of changed) this.tick(true, id)
-    } else {
-      this.rack.update(b)
-    }
+    for (const id of updateRack(this.rack, a, b)) this.tick(true, id)
   }
 
   getBeat() {
@@ -192,10 +251,40 @@ export class Player {
     const rack = this.rack
     this.rack = undefined
     this.meters = undefined
-    if (rack) {
-      rack.fade(rack.output.context.currentTime, 0.02)
-      window.setTimeout(rack.disconnect, 60)
-    }
+    if (rack) retire(rack)
+    if (this.next) retire(this.next.rack)
+    this.next = undefined
+  }
+
+  private planFade(song: Song, rack: Rack, next: Incoming) {
+    const seconds = 60 / song.settings.bpm
+    const end = this.zero + song.totalBeats * seconds
+    next.zero = this.zero + fadeBeat(song) * seconds
+    // Seeking into the overlap resumes the held intro in time with the coda.
+    const start = Math.max(rack.output.context.currentTime, next.zero)
+    const duration = Math.max(0.02, end - start)
+    rack.fade(start, duration)
+    next.rack.fade(start, duration, 1)
+  }
+
+  private queueIncoming(until: number, resumeHeld: boolean, stem?: TrackId) {
+    const next = this.next
+    if (!next || !this.context) return
+    const head = (this.context.currentTime - next.zero) * next.song.settings.bpm / 60
+    const from = Math.max(stem ? 0 : next.cursor, head)
+    if (from >= until) return
+    schedule(next.rack, next.song, next.zero, from, until, { resumeHeld: resumeHeld || next.cursor === 0, stem })
+    next.cursor = until
+  }
+
+  private prepareMix(song: Song, rack: Rack, context: AudioContext, mix: Mix) {
+    const incoming = mix.prepare(song.settings, this.nextSeed)
+    this.nextSeed = incoming.settings.seed
+    const second = createRack(context, incoming.settings)
+    second.output.gain.value = 0
+    if (this.meters) second.output.connect(this.meters.splitter)
+    this.next = { song: incoming, rack: second, zero: 0, cursor: 0 }
+    this.planFade(song, rack, this.next)
   }
 
   // The timer only fills the queue. All onset times, including the next
@@ -206,7 +295,30 @@ export class Player {
     const seconds = 60 / song.settings.bpm
     const length = song.totalBeats
     let head = (context.currentTime - this.zero) / seconds
+    const ahead = (document.hidden ? 1.4 : 0.18) / seconds
+    if (requeue && head >= length) return
+    if (this.mix && !requeue) {
+      // Prepare one bar before the overlap. The next rack has its own note
+      // queue, but both output ramps use the same audio clock and end time.
+      const until = head + ahead - fadeBeat(song)
+      if (!this.next && until >= -4) this.prepareMix(song, rack, context, this.mix)
+      if (this.next) this.queueIncoming(until, resumeHeld)
+    }
     if (head >= length) {
+      if (this.mix && this.next) {
+        // Promote in place. Starting playback again would replay the intro.
+        rack.disconnect()
+        const next = this.next
+        this.next = undefined
+        this.nextSeed = undefined
+        this.song = next.song
+        this.rack = next.rack
+        this.zero = next.zero
+        this.cursor = next.cursor
+        this.position = 0
+        this.mix.advance(next.song, this.getBeat())
+        return
+      }
       if (!this.loop) {
         this.position = length
         this.running = false
@@ -225,7 +337,7 @@ export class Player {
     // A patch edit replaces only that track's pre-scheduled notes, from
     // the current playhead up to the unchanged end of the shared queue.
     const from = Math.max(requeue ? this.position : this.cursor, head)
-    const until = requeue ? this.cursor : head + (document.hidden ? 1.4 : 0.18) / seconds
+    const until = requeue ? this.cursor : head + ahead
     if (from >= until) return
     if (from < length) schedule(rack, song, this.zero, from, Math.min(until, length), { resumeHeld, stem: requeue })
     if (this.loop && until > length) {

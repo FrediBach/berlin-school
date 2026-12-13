@@ -9,12 +9,13 @@ import { Generator } from './components/Generator'
 import { ExportDialog, LibraryDialog } from './components/ProjectDialogs'
 import { useProject } from './hooks/useProject'
 import { useTransport } from './hooks/useTransport'
+import type { Song } from './music/types'
 
 export function App() {
   const session = useProject()
   const { project, song, update, updateTrack, editProject, undo, redo, canUndo, canRedo, savedIndex } = session
-  const transport = useTransport(song)
-  const [dialog, setDialog] = useState<'library' | 'export' | null>(null)
+  const transport = useTransport(session)
+  const [dialog, setDialog] = useState<'library' | { song: Song; title: string } | null>(null)
   const [storageError, setStorageError] = useState(false)
 
   const { seek } = transport
@@ -61,7 +62,7 @@ export function App() {
             <Hint label="Redo"><Button aria-label="Redo" size="icon-sm" variant="ghost" disabled={!canRedo} onClick={redo}><Redo2 /></Button></Hint>
           </div>
           <Button variant="outline" className="library" aria-label="Library" onClick={() => setDialog('library')}><Folder /> <span>Library</span></Button>
-          <Button className="export" onClick={() => setDialog('export')}><Download /> Export</Button>
+          <Button className="export" onClick={() => setDialog({ song, title: project.title })}><Download /> Export</Button>
         </div>
       </header>
       <main className="shell">
@@ -69,7 +70,7 @@ export function App() {
           {transport.error || 'Your browser could not save changes to the library. Check available storage.'}
         </div>}
         <div className="workspace">
-          <Deck project={project} edit={editProject} saved={savedIndex !== -1} bookmark={save}
+          <Deck project={project} edit={editProject} saved={savedIndex !== -1} onSave={save}
             update={update} transport={transport} />
           <Generator settings={project.settings} update={update} generate={generate}
             shuffleMelody={shuffleMelody} shuffleVoices={shuffleVoices} />
@@ -84,7 +85,7 @@ export function App() {
           <div className="shortcuts"><kbd>Space</kbd> Play / pause <kbd>G</kbd> Generate</div>
         </footer>
       </main>
-      {dialog === 'export' && <ExportDialog song={song} title={project.title} close={close} />}
+      {dialog && dialog !== 'library' && <ExportDialog {...dialog} close={close} />}
       {dialog === 'library' && <LibraryDialog library={session.library} close={close} save={save}
         saved={savedIndex !== -1} remove={index => setStorageError(!session.remove(index))}
         load={p => { transport.stop(); session.load(p); close() }} />}

@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react'
-import { Bookmark, ChevronDown, Pause, Pencil, Play, Repeat2, Square, Volume2, VolumeX } from 'lucide-react'
+import { ChevronDown, Heart, Infinity as InfinityIcon, Pause, Pencil, Play, Repeat2, Square, Volume2, VolumeX } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -16,22 +16,22 @@ interface Props {
   project: Project
   edit: (title: string, seed: number) => void
   saved: boolean
-  bookmark: () => void
+  onSave: () => void
   update: EditSettings
   transport: Transport
 }
 
-function Identification({ project, edit, saved, bookmark }: Pick<Props, 'project' | 'edit' | 'saved' | 'bookmark'>) {
+function Identification({ project, edit, saved, onSave, transport: { incoming } }: Props) {
   const [open, setOpen] = useState(false)
   const { title, settings: { seed } } = project
   return (
     <div className="identity">
       <div className="song-title">
         <h1 title={title} className={title.length > 11 ? 'long-title' : undefined}>{title}</h1>
-        <Hint label={saved ? 'Saved in library' : 'Save to library'}>
+        <Hint label={saved ? 'Saved in library' : `Save ${title} to library`}>
           <Button aria-label={saved ? 'View in library' : 'Save to library'} size="icon-sm" variant="ghost"
-            onClick={bookmark}>
-            <Bookmark className="size-5" strokeWidth={1.7} fill={saved ? 'currentColor' : 'none'} />
+            onClick={onSave}>
+            <Heart className="size-5" fill={saved ? 'currentColor' : 'none'} />
           </Button>
         </Hint>
       </div>
@@ -40,7 +40,7 @@ function Identification({ project, edit, saved, bookmark }: Pick<Props, 'project
           <button className="seed" aria-label="Edit song name and seed">SEED {seed}<Pencil size={12} /></button>
         </PopoverTrigger>
         <PopoverContent align="start" sideOffset={8} aria-label="Edit song">
-          <form className="grid gap-3" onSubmit={e => {
+          <form key={seed} className="grid gap-3" onSubmit={e => {
             e.preventDefault()
             const data = new FormData(e.currentTarget)
             const newSeed = Number(data.get('seed'))
@@ -60,6 +60,9 @@ function Identification({ project, edit, saved, bookmark }: Pick<Props, 'project
           </form>
         </PopoverContent>
       </Popover>
+      <div className="incoming" role="status">
+        {incoming && <>Fading in <span>{incoming}</span></>}
+      </div>
     </div>
   )
 }
@@ -137,7 +140,7 @@ const Master = memo(function Master({ value, update }: { value: number; update: 
 export function Deck(props: Props) {
   const { project, update, transport } = props
   const { settings } = project
-  const { playing, beat, seek, stop, loop, setLoop, toggle } = transport
+  const { playing, beat, seek, stop, loop, setLoop, mix, setMix, toggle } = transport
   const total = settings.bars * 4
   const clock = (at: number) => time(at * 60 / settings.bpm)
   return (
@@ -165,6 +168,10 @@ export function Deck(props: Props) {
           <Hint label={loop ? 'Disable loop' : 'Loop song'}>
             <Button size="icon" variant="ghost" aria-label="Loop song" aria-pressed={loop}
               onClick={() => setLoop(!loop)}><Repeat2 className="size-5" /></Button>
+          </Hint>
+          <Hint label={mix ? 'Disable continuous mix' : 'Generate and crossfade into new songs'}>
+            <Button variant="ghost" className="mix" aria-label="Mix mode" aria-pressed={mix}
+              onClick={() => setMix(!mix)}><InfinityIcon className="size-5" /> Mix</Button>
           </Hint>
         </div>
         <SettingsBar settings={settings} update={update} />

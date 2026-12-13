@@ -127,9 +127,14 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
     update(settings)
   }
 
-  function fade(at: number, seconds: number) {
-    output.gain.setValueAtTime(1, at)
-    output.gain.linearRampToValueAtTime(0, at + seconds)
+  function fade(at: number, seconds: number, target = 0) {
+    // A seek, pause or mode change can interrupt either side of a crossfade.
+    // Hold the audible gain before replacing its ramp to avoid a jump to unity.
+    const gain = output.gain
+    const level = gain.value
+    gain.cancelScheduledValues(ctx.currentTime)
+    gain.setValueAtTime(level, at)
+    gain.linearRampToValueAtTime(target, at + seconds)
   }
 
   function disconnect() {

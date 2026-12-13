@@ -182,6 +182,8 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .song-title button:hover, .song-title button:has(svg[fill="currentColor"]) { color: var(--primary); }
 .seed { gap: 10px; margin-top: 5px; padding: 2px 0; font: 400 12px/1.35 var(--font-mono); letter-spacing: .14em; color: var(--primary); }
 .seed:hover { color: var(--color-accent-foreground); }
+.incoming { margin-top: 8px; color: var(--soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.incoming span { margin-left: 3px; color: var(--color-foreground); }
 .position { position: absolute; bottom: 15px; inset-inline: var(--padding); gap: 16px; font: 400 12px/1 var(--font-mono); }
 .position span:last-child { color: var(--soft); }
 .scrub [data-slot=slider-track] { background: #63594a; }
@@ -190,6 +192,14 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .player-buttons { gap: 5px; }
 .player-buttons .play { width: 43px; height: 43px; border-radius: 50%; margin-right: 7px; }
 .player-buttons .play svg { width: 19px; height: 19px; }
+.player-buttons .mix {
+  width: auto;
+  gap: 5px;
+  padding-inline: 6px;
+  font: 500 12px/1 var(--font-display);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
 .player-buttons [aria-pressed=false] { color: var(--soft); }
 .player-buttons [aria-pressed=true] { color: var(--primary); background: #e7c28518; }
 .song-settings { justify-content: space-evenly; flex: 1; border-inline: 1px solid var(--rule); height: 25px; padding-inline: 5px; }
@@ -383,6 +393,9 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
 .format[aria-pressed=true] svg { color: var(--primary); }
 .format small { font-size: 12px; color: var(--soft); font-weight: 400; }
 
+@media (max-width: 390px), (591px <= width < 740px), (961px <= width < 1280px) {
+  .player-buttons .mix svg { display: none; }
+}
 @media (max-width: 1199px) {
   .shell { width: 94%; }
   .transport { gap: 7px; padding-inline: 15px; min-height: 70px; }
@@ -476,9 +489,10 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .song-title h1 { letter-spacing: .035em; }
   .song-title button svg { width: 17px; height: 17px; }
   .seed { margin-top: 1px; font-size: 10px; }
+  .incoming { margin-top: 5px; font-size: 11px; }
   .position { font-size: 11px; bottom: 6px; gap: 11px; }
   .transport { flex-wrap: wrap; padding: 12px 16px 6px; gap: 9px; }
-  .master { width: 44%; }
+  .master { flex: 1; }
   .player-buttons { gap: 7px; }
   .song-settings { width: 100%; flex: auto; order: 3; border: 0; border-top: 1px solid var(--color-border); justify-content: space-between; height: 39px; padding-top: 5px; }
   .song-settings button { gap: 4px; padding: 0; }
@@ -501,6 +515,8 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .brand img { width: 23px; }
   .topbar .export svg { display: none; }
   .song-title { gap: 0; }
+  .player-buttons { gap: 1px; }
+  .player-buttons .mix { padding-inline: 4px; }
   .song-settings button { font-size: 11px; gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {

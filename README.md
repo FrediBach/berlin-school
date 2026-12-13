@@ -15,6 +15,14 @@ Open the local URL printed by Vite. Press **Play** to start the audio engine. Th
 
 During playback, the gold ring shows the stereo mix from bass at the bottom to treble at the top. The contours move in time with the song and respond to the strength of each frequency range. Pause or enable reduced motion on your device to keep the artwork still.
 
+## Play a continuous mix
+
+Turn on **Mix** beside Loop, then press **Play**. You can also turn Mix on during playback. Klangwerk generates the next song ahead of time using the same settings as **Generate**. The songs overlap for the last two bars, or one bar for eight-bar songs. **Fading in** shows the incoming title.
+
+Click the **heart** beside a title to save that song instantly. During a crossfade the heart still belongs to the main title. Once the title changes, you can save the new song. A filled heart opens **Library**. Only songs you save go into the library.
+
+**Pause** keeps the mix ready to resume. **Stop** leaves Mix and rewinds the current song. To replay a favorite, open **Library**, choose the song and press **Play**. Turn off Mix during playback to finish the current song, or choose **Loop** to repeat it.
+
 ## Follow the arrangement
 
 Open the section name above the track controls to jump to any passage. The blocks in the piano roll show the same boundaries. Each seed chooses a path through the piece and allocates time to each section. Some songs peak before the quiet passage, others build to a later climax. Eight-bar songs keep the theme and its return in a shorter form.
@@ -32,7 +40,7 @@ In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass
 - **Density** adjusts the number of notes within each section. **Variation** controls how much the sequences and lead change, how quickly chords move and how far the synth filters sweep across the arrangement. At zero, the piece still builds and recedes. **Swing** offsets alternating sixteenths. **Brightness**, **Delay** and **Reverb** shape the sound.
 - Click a track name or its settings icon to change just that part. Step through patterns or pad voicings, adjust activity, change octave, set sequence length and direction where available, or edit volume and pan. For evolving rhythms, try a seven-step counter sequence against an eight-step pulse.
 - Click the arrangement or scrub bar to seek. Use the zoom controls for detail and the fit button to see the full score again. **M** mutes a track and **S** solos it. Multiple solos are supported.
-- Save a snapshot with the bookmark next to the title. **Library** restores all settings including independent melody and voice changes in this browser. Older snapshots keep their original arrangement engine and sounds. Generating a new song or entering a different seed switches to the latest engine. Clearing the site's storage removes saved songs. Use **Undo** and **Redo** for recent changes during a session.
+- The **heart** saves a snapshot in this browser. **Library** restores all settings including independent melody and voice changes. Older snapshots keep their original arrangement engine and sounds. Generating a new song or entering a different seed switches to the latest engine. Clearing the site's storage removes saved songs. Use **Undo** and **Redo** for recent changes during a session.
 
 | Shortcut | Action |
 | --- | --- |
@@ -65,7 +73,7 @@ Library snapshots save these controls. Older snapshots open with both stages off
 
 ## Export to a DAW
 
-All formats use the complete arrangement, regardless of playback position or loop mode.
+All formats use the complete arrangement of the song shown when you open **Export**, even if Mix advances during the download.
 
 | Format | Contents |
 | --- | --- |

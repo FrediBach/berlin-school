@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { compose } from '../music/compose'
 import { defaultSettings } from '../music/defaults'
+import type { Settings } from '../music/types'
+import { withSongSeed } from '../music/variation'
 import { defaultSynth } from '../music/voices'
 import { Player } from './player'
 import { createRack } from './rack'
@@ -9,7 +11,8 @@ import { schedule } from './schedule'
 vi.mock('./schedule', () => ({ schedule: vi.fn() }))
 vi.mock('./rack', () => ({
   createRack: vi.fn((context: AudioContext) => ({
-    output: { context, connect() {} }, update() {}, releaseVoices() {}, fade() {}, disconnect() {},
+    output: { context, gain: { value: 1 }, connect() {} },
+    update: vi.fn(), releaseVoices: vi.fn(), fade: vi.fn(), disconnect: vi.fn(),
   })),
 }))
 
@@ -23,6 +26,13 @@ class Clock {
 }
 
 const song = compose({ ...defaultSettings(), bars: 8, bpm: 120 })
+
+function mix() {
+  return {
+    prepare: vi.fn((current: Settings, seed = current.seed + 1) => compose(withSongSeed(current, seed))),
+    advance: vi.fn(),
+  }
+}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -99,6 +109,90 @@ it('queues the next downbeat before wrapping and stops at the end without loopin
   player.seek(31.8)
   vi.advanceTimersByTime(225)
   expect(player.getBeat()).toBe(32)
+  expect(player.isPlaying()).toBe(false)
+  player.dispose()
+})
+
+it('prepares a separate rack and carries its queue across the crossfade without replaying the intro', async () => {
+  const player = new Player()
+  const mode = mix()
+  player.setMix(mode)
+  await player.play(song, 22)
+  expect(mode.prepare).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1100)
+  expect(mode.prepare).toHaveBeenCalledOnce()
+  const next = mode.prepare.mock.results[0].value
+  const [outgoing, incoming] = vi.mocked(createRack).mock.results.map(r => r.value)
+  expect(incoming.output.gain.value).toBe(0)
+  const fadeStart = expect.closeTo(3.025, 6)
+  expect(outgoing.fade).toHaveBeenCalledWith(fadeStart, 2)
+  expect(incoming.fade).toHaveBeenCalledWith(fadeStart, 2, 1)
+  expect(player.getIncoming()).toBeUndefined()
+  vi.advanceTimersByTime(1850)
+  const intro = vi.mocked(schedule).mock.calls.filter(call => call[0] === incoming)
+  expect(intro[0].slice(1, 4)).toEqual([next, fadeStart, 0])
+  vi.advanceTimersByTime(1000)
+  expect(player.getIncoming()).toBe(next)
+  expect(mode.advance).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1200)
+  expect(mode.advance).toHaveBeenCalledOnce()
+  expect(mode.advance.mock.calls[0][0]).toBe(next)
+  expect(outgoing.disconnect).toHaveBeenCalledOnce()
+  expect(player.isPlaying()).toBe(true)
+  expect(player.getBeat()).toBeCloseTo(4.25)
+  player.setSong(compose(next.settings))
+  expect(createRack).toHaveBeenCalledTimes(2)
+  expect(incoming.disconnect).not.toHaveBeenCalled()
+  const windows = vi.mocked(schedule).mock.calls.filter(call => call[0] === incoming)
+  for (let i = 1; i < windows.length; i++) expect(windows[i][3]).toBe(windows[i - 1][4])
+  player.dispose()
+})
+
+it('keeps a late mix in sync with live volume and tempo edits', async () => {
+  const player = new Player()
+  const mode = mix()
+  await player.play(song, 30)
+  player.setMix(mode)
+  vi.advanceTimersByTime(225)
+  const seed = player.getIncoming()!.settings.seed
+  const incoming = vi.mocked(createRack).mock.results[1].value
+  const resumed = vi.mocked(schedule).mock.calls.find(call => call[0] === incoming)!
+  expect(resumed[3]).toBeGreaterThan(2)
+  expect(resumed[5]?.resumeHeld).toBe(true)
+  player.setSong(compose({ ...song.settings, bpm: 60, master: 0 }))
+  expect(incoming.update).toHaveBeenCalledWith(expect.objectContaining({ bpm: 60, master: 0, seed }))
+  vi.advanceTimersByTime(1200)
+  expect(mode.advance).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(600)
+  expect(mode.advance).toHaveBeenCalledOnce()
+  expect(mode.advance.mock.calls[0][0].settings).toMatchObject({ bpm: 60, master: 0, seed })
+  expect(player.getBeat()).toBeCloseTo(4.2)
+  player.dispose()
+})
+
+it('cancels both racks on pause or seek and drops the queued song when mix is switched off', async () => {
+  const player = new Player()
+  const mode = mix()
+  player.setMix(mode)
+  await player.play(song, 29)
+  const seed = player.getIncoming()!.settings.seed
+  player.pause()
+  vi.advanceTimersByTime(2000)
+  for (const rack of vi.mocked(createRack).mock.results) expect(rack.value.disconnect).toHaveBeenCalledOnce()
+  expect(mode.advance).not.toHaveBeenCalled()
+  await player.play(song, player.getBeat())
+  expect(mode.prepare).toHaveBeenLastCalledWith(song.settings, seed)
+  player.seek(5)
+  vi.advanceTimersByTime(2000)
+  expect(player.getIncoming()).toBeUndefined()
+  expect(mode.advance).not.toHaveBeenCalled()
+  player.seek(31)
+  const [active, incoming] = vi.mocked(createRack).mock.results.slice(-2).map(r => r.value)
+  player.setMix(undefined)
+  expect(active.fade).toHaveBeenLastCalledWith(4, .02, 1)
+  vi.advanceTimersByTime(600)
+  expect(incoming.disconnect).toHaveBeenCalledOnce()
+  expect(mode.advance).not.toHaveBeenCalled()
   expect(player.isPlaying()).toBe(false)
   player.dispose()
 })

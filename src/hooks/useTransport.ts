@@ -1,13 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Player } from '@/audio'
 import { clamp } from '@/lib/utils'
 import type { Song } from '@/music/types'
+import { nameFor, type useProject } from './useProject'
 
-export function useTransport(song: Song) {
+type Session = Pick<ReturnType<typeof useProject>, 'song' | 'prepareNext' | 'advance'>
+
+export function useTransport({ song, prepareNext, advance }: Session) {
   const player = useRef<Player | null>(null)
   const [beat, setBeat] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [loop, setLoop] = useState(false)
+  const [mode, setMode] = useState<'once' | 'loop' | 'mix'>('once')
+  const loop = mode === 'loop'
+  const mix = mode === 'mix'
+  const setLoop = (enabled: boolean) => setMode(enabled ? 'loop' : 'once')
+  const setMix = (enabled: boolean) => setMode(enabled ? 'mix' : 'once')
+  const mixing = useMemo(() => mix ? {
+    prepare: prepareNext,
+    advance(next: Song, position: number) {
+      advance(next)
+      setBeat(position)
+    },
+  } : undefined, [advance, mix, prepareNext])
   const [error, setError] = useState('')
   const levels = useRef<[number, number]>([0, 0])
 
@@ -16,12 +30,15 @@ export function useTransport(song: Song) {
     player.current = null
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    player.current?.setLoop(loop)
+    player.current?.setMix(mixing)
+  }, [loop, mixing])
+
+  useLayoutEffect(() => {
     player.current?.setSong(song)
     setBeat(position => Math.min(song.totalBeats, position))
   }, [song])
-
-  useEffect(() => { player.current?.setLoop(loop) }, [loop])
 
   useEffect(() => {
     const engine = player.current
@@ -64,6 +81,7 @@ export function useTransport(song: Song) {
   function stop() {
     pause()
     seek(0)
+    if (mix) setMix(false)
   }
 
   async function toggle() {
@@ -72,6 +90,7 @@ export function useTransport(song: Song) {
     try {
       const engine = player.current ??= new Player()
       engine.setLoop(loop)
+      engine.setMix(mixing)
       await engine.play(song, beat >= song.totalBeats ? 0 : beat)
       setPlaying(engine.isPlaying())
     } catch (err) {
@@ -80,7 +99,9 @@ export function useTransport(song: Song) {
   }
 
   const masterLevels = playing ? player.current?.getMasterLevels() : undefined
-  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, error, levels, masterLevels, readSpectrum }
+  const next = playing && mix ? player.current?.getIncoming() : undefined
+  const incoming = next && nameFor(next.settings.seed)
+  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, mix, setMix, incoming, error, levels, masterLevels, readSpectrum }
 }
 
 export type Transport = ReturnType<typeof useTransport>

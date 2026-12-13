@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { AudioLines, Bookmark, Check, Download, Files, Piano, Trash2 } from 'lucide-react'
+import { AudioLines, Check, Download, Files, Heart, Piano, Trash2 } from 'lucide-react'
 import { Choice } from './Controls'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog'
@@ -120,7 +120,7 @@ export function LibraryDialog({ library, load, remove, close, save, saved }: {
           <DialogDescription>Songs saved in this browser, including all generator and mix settings.</DialogDescription>
         </DialogHeader>
         <Button disabled={saved} variant={saved ? 'outline' : 'default'} onClick={() => { setRemoving(-1); save() }}>
-          <Bookmark />{saved ? 'Current song saved' : 'Save current song'}
+          <Heart fill={saved ? 'currentColor' : 'none'} />{saved ? 'Current song saved' : 'Save current song'}
         </Button>
         {library.length > 0 && <div className="grid max-h-[50vh] overflow-y-auto">
           {library.map(({ title, settings }, i) => (

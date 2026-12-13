@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { compose } from '@/music/compose'
 import { freshSeed, newMelody, newTrack, withSongSeed } from '@/music/variation'
 import { defaultSettings } from '@/music/defaults'
-import { trackIds, type Settings, type TrackId, type TrackSettings } from '@/music/types'
+import { trackIds, type Settings, type Song, type TrackId, type TrackSettings } from '@/music/types'
 
 export interface Project {
   title: string
@@ -29,6 +29,12 @@ export function nameFor(seed: number) {
 
 function entropy() {
   return crypto.getRandomValues(new Uint32Array(1))[0]
+}
+
+function nextSeed(settings: Settings, title: string) {
+  let seed = freshSeed(settings, 'song', entropy())
+  while (nameFor(seed) === title) seed = freshSeed(settings, 'song', seed + 1)
+  return seed
 }
 
 // Saved projects from the first release contain the original settings only.
@@ -97,10 +103,15 @@ export function useProject() {
     title, settings: seed === p.settings.seed ? p.settings : withSongSeed(p.settings, seed),
   })), [change])
   const generate = useCallback(() => {
-    let seed = freshSeed(settings, 'song', entropy())
-    while (nameFor(seed) === project.title) seed = freshSeed(settings, 'song', seed + 1)
+    const seed = nextSeed(settings, project.title)
     editProject(nameFor(seed), seed)
   }, [editProject, project.title, settings])
+  // Preparing the next score must leave the visible project and its heart alone.
+  const prepareNext = useCallback((current: Settings, seed = nextSeed(current, project.title)) =>
+    compose(withSongSeed(current, seed)), [project.title])
+  const advance = useCallback((next: Song) => {
+    change(() => ({ title: nameFor(next.settings.seed), settings: next.settings }))
+  }, [change])
   const generateTrack = useCallback((id: TrackId) => {
     updateTrack(id, newTrack(song, id, entropy()))
   }, [song, updateTrack])
@@ -127,7 +138,7 @@ export function useProject() {
   const save = () => savedIndex !== -1 || saveLibrary([project, ...library])
 
   return { project, song, update, updateTrack, editProject, load, undo, redo, canUndo: !!past.length, canRedo: !!future.length,
-    library, save, remove, savedIndex, generate, generateTrack, shuffleVoices, shuffleMelody }
+    library, save, remove, savedIndex, generate, prepareNext, advance, generateTrack, shuffleVoices, shuffleMelody }
 }
 
 export type EditSettings = ReturnType<typeof useProject>['update']
