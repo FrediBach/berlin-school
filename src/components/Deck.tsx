@@ -26,7 +26,7 @@ function Identification({ project, edit, saved, bookmark }: Pick<Props, 'project
   return (
     <div className="identity">
       <div className="song-title">
-        <h1 title={title}>{title}</h1>
+        <h1 title={title} className={title.length > 11 ? 'long-title' : undefined}>{title}</h1>
         <Hint label={saved ? 'Saved in library' : 'Save to library'}>
           <Button aria-label={saved ? 'View in library' : 'Save to library'} size="icon-sm" variant="ghost"
             onClick={bookmark}>

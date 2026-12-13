@@ -1,3 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 34" fill="#c0ff40">
-  <path d="M0 30 9 4h7L7 30zm10 0 9-26h7l-9 26zm10 0 9-26h7l-9 26zm10 0 5-14 5 14z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 40 40" fill="#e0af71">
+  <g id="quarter">
+    <path id="ray" d="M-.48-9-.86-20H.86L.48-9Z"/>
+    <use href="#ray" transform="rotate(9)"/>
+    <use href="#ray" transform="rotate(18)"/>
+    <use href="#ray" transform="rotate(27)"/>
+    <use href="#ray" transform="rotate(36)"/>
+    <use href="#ray" transform="rotate(45)"/>
+    <use href="#ray" transform="rotate(54)"/>
+    <use href="#ray" transform="rotate(63)"/>
+    <use href="#ray" transform="rotate(72)"/>
+    <use href="#ray" transform="rotate(81)"/>
+  </g>
+  <use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/>
+  <use href="#quarter" transform="rotate(270)"/>
 </svg>

@@ -21,6 +21,7 @@ type KnobId = keyof typeof controls
 
 const ids = Object.keys(controls) as KnobId[]
 const defaults = defaultSettings()
+const dialTicks = Array.from({ length: 51 }, (_, i) => i * 2)
 
 const analogControls = [
   ['drive', 'Drive'], ['drift', 'Drift'], ['motion', 'Motion'], ['ensemble', 'Ensemble'],
@@ -64,7 +65,7 @@ function SynthEditor({ settings, update }: { settings: Settings; update: EditSet
   )
 }
 
-function Dial({ id, value, update }: { id: KnobId; value: number; update: EditSettings }) {
+const Dial = memo(function Dial({ id, value, update }: { id: KnobId; value: number; update: EditSettings }) {
   const start = useRef({ x: 0, y: 0, value: 0 })
   const [name, description] = controls[id]
   function change(next: number) {
@@ -112,10 +113,11 @@ function Dial({ id, value, update }: { id: KnobId; value: number; update: EditSe
           }}
         >
           <svg viewBox="0 0 80 80" aria-hidden="true">
-            <g fill="none" transform="rotate(135 40 40)" strokeWidth="3" strokeLinecap="round">
-              <circle cx="40" cy="40" r="35" pathLength="400" stroke="#3c3d3e" strokeDasharray="300 400" />
-              {value > 0 && <circle cx="40" cy="40" r="35" pathLength="400" stroke="var(--primary)" strokeDasharray={value * 3 + ' 400'} />}
-            </g>
+            {dialTicks.map(tick => (
+              <line key={tick} x1="40" x2="40" y1={tick % 10 ? 3 : 0} y2="11"
+                transform={`rotate(${tick * 2.7 - 135} 40 40)`}
+                stroke={value > 0 && tick <= value ? 'var(--primary)' : 'var(--tick)'} strokeWidth="1.65" />
+            ))}
           </svg>
           <div className="dial-face">
             <span className="dial-pointer" style={{ transform: 'rotate(' + (value * 2.7 - 135) + 'deg)' }} />
@@ -126,7 +128,7 @@ function Dial({ id, value, update }: { id: KnobId; value: number; update: EditSe
       <span className="dial-label">{name}</span>
     </div>
   )
-}
+})
 
 export const Generator = memo(function Generator({ settings, update, generate, shuffleMelody, shuffleVoices }: {
   settings: Settings

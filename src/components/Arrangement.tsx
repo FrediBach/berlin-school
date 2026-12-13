@@ -21,12 +21,12 @@ function LeadIcon() {
 }
 
 const tracks = {
-  pulse:   { name: 'Pulse',   color: '#beed5d', icon: PulseIcon, description: 'Primary repeating sequence' },
-  counter: { name: 'Counter', color: '#58d6bd', icon: ChartNoAxesColumn, description: 'Interlocking second sequence' },
-  bass:    { name: 'Bass',    color: '#75b5ff', icon: Waves, description: 'Bass ostinato' },
-  pads:    { name: 'Pads',    color: '#b59afb', icon: Layers, description: 'Sustained, shifting chords' },
-  lead:    { name: 'Lead',    color: '#eb99c3', icon: LeadIcon, description: 'Melodic synth phrases' },
-  drums:   { name: 'Drums',   color: '#f6ad6d', icon: Drum, description: 'Electronic kick, snare and hats' },
+  pulse:   { name: 'Pulse',   color: '#eab66e', icon: PulseIcon, description: 'Primary repeating sequence' },
+  counter: { name: 'Counter', color: '#e0cb9f', icon: ChartNoAxesColumn, description: 'Interlocking second sequence' },
+  bass:    { name: 'Bass',    color: '#cf895e', icon: Waves, description: 'Bass ostinato' },
+  pads:    { name: 'Pads',    color: '#b8b498', icon: Layers, description: 'Sustained, shifting chords' },
+  lead:    { name: 'Lead',    color: '#ebbc98', icon: LeadIcon, description: 'Melodic synth phrases' },
+  drums:   { name: 'Drums',   color: '#c29963', icon: Drum, description: 'Electronic kick, snare and hats' },
 }
 
 type TrackProps = { id: TrackId; settings: Settings; edit: EditTrack; update: EditSettings }
@@ -186,20 +186,16 @@ const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: nu
         const { color } = tracks[id]
         ctx.save()
         ctx.translate(0, laneHeight * index)
-        ctx.fillStyle = '#2c2d2e'
-        ctx.fillRect(0, 0, w, .7)
         const inactive = !isAudible(song.settings, id) || !song.settings.tracks[id].volume
         ctx.fillStyle = color
         ctx.globalAlpha = inactive ? .022 : .085
         const cell = w / sections
         for (let i = 0; i < sections; i++) {
-          ctx.beginPath()
-          ctx.roundRect(i * cell + 1, 5, cell - 2, laneHeight - 10, 3)
-          ctx.fill()
+          ctx.fillRect(i * cell + 1, 5, cell - 2, laneHeight - 10)
         }
         const pad = Math.max(9, laneHeight * .22)
         ctx.translate(0, pad)
-        roll(ctx, song.notes[id], w, laneHeight - 2 * pad, song.totalBeats, inactive ? '#454547' : color)
+        roll(ctx, song.notes[id], w, laneHeight - 2 * pad, song.totalBeats, inactive ? '#5e574b' : color)
         ctx.restore()
       }
     }
