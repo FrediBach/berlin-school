@@ -494,6 +494,10 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .ruler .half { visibility: hidden; }
   .shortcuts { display: none; }
 }
+@media (max-width: 640px) {
+  .form-choice span, .form-choice svg:last-child { display: none; }
+  .form-choice { width: 30px; padding: 0; }
+}
 @media (max-width: 590px) {
   .shell { width: calc(100% - 24px); }
   body { --padding: 14px; --gap: 13px; }
@@ -547,13 +551,15 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
 @media (max-width: 480px) {
   .topbar .export span { display: none; }
 }
+@media (max-width: 450px) {
+  .bar-count { display: none; }
+}
 @media (max-width: 420px) {
   .player-buttons .mix svg { display: none; }
   .player-buttons { gap: 1px; }
   .player-buttons .mix { padding-inline: 4px; }
 }
 @media (max-width: 390px) {
-  .bar-count { display: none; }
   .brand { font-size: 3.6vw; letter-spacing: .04em; }
   .brand img { width: 23px; }
   .topbar { column-gap: 4px; }

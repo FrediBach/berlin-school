@@ -37,7 +37,12 @@ Click the **heart** beside a title to save that song instantly. During a crossfa
 
 ## Follow the arrangement
 
-Open the section name above the track controls to jump to any passage. The blocks in the piano roll show the same boundaries. Each seed chooses a path through the piece and allocates time to each section. Some songs peak before the quiet passage, others build to a later climax. Eight-bar songs keep the theme and its return in a shorter form.
+Open the section name above the track controls to jump to any passage. The blocks in the piano roll show the same boundaries. Use the button beside **Arrangement** to change the structure at the current seed and song length. **Generate** keeps your choice. The seed sets the section lengths in whole phrases, with shorter passages in eight-bar songs.
+
+- **Auto** keeps the original four paths. The seed decides when the lead enters and whether the peak comes before or after the break.
+- **Slow build** brings in the pulse, theme and ascent in sequence, building to one late peak without a break.
+- **Twin peaks** puts a quiet passage and a return of the theme between two peaks.
+- **Ambient** alternates the theme and its return with two quiet passages, skipping the ascent and peak.
 
 In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass settling over a long D. The lead introduces a two-bar phrase at **bar 17**. At **bar 37** the bass, drums and counter sequence drop out and the lead plays the call at half speed over the strings. At **bar 41** the original phrase returns over a different accompaniment. The clocks keep their place through the rests, so a seven-step figure can meet the returning theme at a new point in its cycle. The summit starts at **bar 49** and the coda at **bar 57**.
 

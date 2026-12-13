@@ -6,6 +6,7 @@ const location = new URL('https://berlinschool.app/?debug=1#old')
 
 it('round trips a customized song and keeps hardware routing private', () => {
   const settings = defaultSettings()
+  settings.form = 'Twin peaks'
   settings.bars = 128
   settings.soundSeed = 1234567890
   settings.masterBus!.ratio = 3.5

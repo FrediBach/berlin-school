@@ -1,4 +1,4 @@
-import type { Section } from './form'
+import type { Form, Section } from './form'
 import type { Style } from './styles'
 
 export const trackIds = ['pulse', 'counter', 'bass', 'pads', 'lead', 'drums'] as const
@@ -50,6 +50,7 @@ export interface Settings {
   synth?: SynthSettings // Older snapshots use the original voices.
   masterBus?: MasterBusSettings // Older mixes bypass both stages.
   version: 1 | 2 | 3 | 4 | 5
+  form?: Form // Omitted for the original seeded arrangement.
   leadStyle: 'Auto' | Style
   soundSeed: number | null // null follows the song seed
   seed: number // positive integer

@@ -16,8 +16,38 @@ const paths: Section['name'][][] = [
   ['Prelude', 'Theme', 'Ascent', 'Drift', 'Pulse', 'Return', 'Summit', 'Coda'],
 ]
 
-export function arrange({ version, seed, bars }: Settings): Section[] | undefined {
+export const forms = ['Auto', 'Slow build', 'Twin peaks', 'Ambient'] as const
+export type Form = typeof forms[number]
+
+const plans: Record<Exclude<Form, 'Auto'>, Section['name'][]> = {
+  'Slow build': ['Prelude', 'Pulse', 'Theme', 'Ascent', 'Summit', 'Coda'],
+  'Twin peaks': ['Prelude', 'Theme', 'Summit', 'Drift', 'Return', 'Summit', 'Coda'],
+  Ambient: ['Prelude', 'Theme', 'Drift', 'Return', 'Drift', 'Coda'],
+}
+
+function fitPlan(path: Section['name'][], bars: number, random: () => number): Section[] {
+  const phrase = bars === 8 ? 1 : bars <= 32 ? 2 : 4
+  const lengths: number[] = path.map(name => bars === 8 && name === 'Theme' ? 2 : 1)
+  // Extend the middle one phrase at a time. Visit each passage before
+  // repeating so even long songs keep both peaks and breaks in proportion.
+  const middle = path.slice(1, -1).map((_, i) => i + 1)
+  let choices: number[] = []
+  for (let used = lengths.reduce((a, b) => a + b); used < bars / phrase; used++) {
+    if (!choices.length) choices = [...middle]
+    const [index] = choices.splice(Math.floor(random() * choices.length), 1)
+    lengths[index]++
+  }
+  let end = 0
+  return path.map((name, i) => {
+    const start = end
+    end += lengths[i] * phrase
+    return { name, start, end }
+  })
+}
+
+export function arrange({ version, seed, bars, form = 'Auto' }: Settings): Section[] | undefined {
   if (version < 3) return
+  if (form !== 'Auto' && Object.hasOwn(plans, form)) return fitPlan(plans[form], bars, stream(seed, 30))
   const random = stream(seed, 30)
   const path = paths[Math.floor(random() * paths.length)]
   const sections: Section[] = []

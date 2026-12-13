@@ -101,6 +101,19 @@ it('keeps the playhead stable through live mix and tempo changes', async () => {
   player.dispose()
 })
 
+it('reschedules a changed song structure at the current beat', async () => {
+  const player = new Player()
+  await player.play(song, 4)
+  vi.advanceTimersByTime(525)
+  const arranged = compose({ ...song.settings, form: 'Ambient' })
+  player.setSong(arranged)
+  expect(player.getBeat()).toBeCloseTo(5)
+  const last = vi.mocked(schedule).mock.calls.at(-1)!
+  expect(last[1]).toBe(arranged)
+  expect(last[3]).toBeCloseTo(5)
+  player.dispose()
+})
+
 it('queues the next downbeat before wrapping and stops at the end without looping', async () => {
   const player = new Player()
   player.setLoop(true)

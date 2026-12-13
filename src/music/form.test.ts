@@ -74,3 +74,25 @@ it('ties common tones but releases the pads before a rest and sustains the spars
   const opening = compose(defaultSettings()).notes.pads
   expect(opening[0].duration).toBeGreaterThan(8)
 })
+
+it.each(lengths)('fits each selected form to %i bars and scores its breaks', bars => {
+  for (const form of ['Slow build', 'Twin peaks', 'Ambient'] as const) {
+    const settings = { ...defaultSettings(), bars, form }
+    const { sections, notes } = compose(settings)
+    expect(sections).toEqual(arrange(settings))
+    const names = sections!.map(s => s.name)
+    expect(names.filter(n => n === 'Summit')).toHaveLength(form === 'Ambient' ? 0 : form === 'Twin peaks' ? 2 : 1)
+    expect(names.filter(n => n === 'Drift')).toHaveLength(form === 'Ambient' ? 2 : form === 'Twin peaks' ? 1 : 0)
+    let cursor = 0
+    for (const { name, start, end } of sections!) {
+      expect(start).toBe(cursor)
+      expect(end).toBeGreaterThan(start)
+      expect(end % (bars === 8 ? 1 : bars <= 32 ? 2 : 4)).toBe(0)
+      if (name === 'Drift') {
+        expect(notes.bass.some(n => n.beat >= start * 4 && n.beat < end * 4)).toBe(false)
+      }
+      cursor = end
+    }
+    expect(cursor).toBe(bars)
+  }
+})

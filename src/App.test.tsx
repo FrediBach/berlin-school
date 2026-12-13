@@ -157,6 +157,21 @@ it('seeks to a section without changing the score and follows the playhead back 
   expect(button('Jump to section, currently Prelude')).toBeTruthy()
 })
 
+it('changes the structure in place and keeps the choice when generating', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Song structure, Auto'))
+  await user.click(screen.getByRole('button', { name: /^Twin peaks/ }))
+  await user.click(button('Jump to section, currently Prelude'))
+  expect(screen.getAllByRole('button', { name: /^Summit from bar/ })).toHaveLength(2)
+  await user.keyboard('{Escape}')
+  await user.click(button('Generate'))
+  expect(button('Song structure, Twin peaks')).toBeTruthy()
+  await user.click(button('Undo'))
+  await user.click(button('Undo'))
+  expect(button('Song structure, Auto')).toBeTruthy()
+})
+
 it('keeps version 2 arrangements until a new song is generated', async () => {
   const user = userEvent.setup()
   const settings = { ...defaultSettings(), version: 2 }

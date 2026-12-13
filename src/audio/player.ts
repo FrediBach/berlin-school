@@ -247,7 +247,7 @@ export class Player {
     }
     const a = old.settings
     const b = song.settings
-    if (a.root !== b.root || a.scale !== b.scale || a.seed !== b.seed || a.bars !== b.bars || a.version !== b.version) {
+    if (a.root !== b.root || a.scale !== b.scale || a.seed !== b.seed || a.bars !== b.bars || a.form !== b.form || a.version !== b.version) {
       // Release held chords from the old harmony and pick up the new ones.
       this.begin(song, beat % song.totalBeats)
       return

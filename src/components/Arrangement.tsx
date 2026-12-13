@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, Drum, Layers, Maximize, Minus, Plus, SlidersHorizontal, Volume2, Waves } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, Drum, Layers, ListMusic, Maximize, Minus, Plus, SlidersHorizontal, Volume2, Waves } from 'lucide-react'
 import { Slider } from './ui/slider'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSepa
 import { Choice, Hint, Parameter } from './Controls'
 import { directions, isAudible, patternCount, synthBanks, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
 import { defaultSettings } from '@/music/defaults'
-import type { Section } from '@/music/form'
+import { forms, type Form, type Section } from '@/music/form'
 import { machines, padNames, pads } from '@/music/drums'
 import { machineStart, resolveVoice, synthRange, synthSettings, voices } from '@/music/voices'
 import { phrasingName, styles } from '@/music/styles'
@@ -351,6 +351,39 @@ const Ruler = memo(function Ruler({ bars, zoom }: { bars: number; zoom: number }
   )
 })
 
+const formDescriptions: Record<Form, string> = {
+  Auto: 'Let the song seed choose the section order.',
+  'Slow build': 'Build from a pulse to one late peak without a break.',
+  'Twin peaks': 'Drop to a quiet passage between two peaks.',
+  Ambient: 'Alternate the melody with spacious breaks and skip the peak.',
+}
+
+function FormChoice({ form = 'Auto', update }: { form?: Form; update: EditSettings }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="form-choice" aria-label={'Song structure, ' + form}>
+          <ListMusic /><span>{form}</span><ChevronDown />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent aria-label="Song structure" className="w-72 p-1" collisionPadding={10}>
+        {forms.map(option => (
+          <button key={option} aria-pressed={form === option}
+            className="grid w-full gap-1 rounded-sm p-2 text-left text-sm hover:bg-accent aria-pressed:text-primary"
+            onClick={() => {
+              update({ form: option === 'Auto' ? undefined : option })
+              setOpen(false)
+            }}>
+            {option}
+            <span className="text-xs text-muted-foreground">{formDescriptions[option]}</span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing, midi, preview }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
@@ -388,8 +421,9 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
   return (
     <section className="panel arrangement" aria-label="Arrangement">
       <div className="section-heading">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <h2>Arrangement</h2>
+          {song.sections && <FormChoice form={song.settings.form} update={update} />}
           <span className="bar-count">BAR <b>{String(bar).padStart(2, '0')}</b> / {bars}</span>
         </div>
         <div className="zoom">

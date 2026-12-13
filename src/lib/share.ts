@@ -1,6 +1,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import type { Project } from '@/hooks/useProject'
 import { latestSongVersion } from '@/music/defaults'
+import { forms } from '@/music/form'
 import { styles } from '@/music/styles'
 import { directions, patternCount, scales, synthBanks, trackIds } from '@/music/types'
 import { voices } from '@/music/voices'
@@ -29,6 +30,7 @@ const validProject = object({
   title: value => typeof value === 'string' && value.length > 0 && value.length <= 54,
   settings: object({
     version: range(1, latestSongVersion), seed, soundSeed: value => value === null || seed(value),
+    form: optional(oneOf(forms)),
     leadStyle: oneOf(['Auto', ...styles]), root: range(0, 11), scale: oneOf(scales),
     bpm: range(60, 160), bars: oneOf([8, 16, 32, 64, 96, 128]),
     density: percent, variation: percent, swing: percent, brightness: percent,
