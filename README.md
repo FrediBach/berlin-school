@@ -1,6 +1,8 @@
-# Klangwerk
+# [Berlin School App](https://berlinschool.app/)
 
-Klangwerk is a browser-based Berlin School sequencer built with TypeScript, Vite, React, shadcn/ui and the Web Audio API. It synthesizes all six parts locally. No samples, backend or API keys are required.
+Algorithmic song generator (math, not AI)
+
+Berlin School App is a browser-based Berlin School sequencer built with TypeScript, Vite, React, shadcn/ui and the Web Audio API. It synthesizes all six parts locally. No samples, backend or API keys are required.
 
 ## Run locally
 
@@ -17,7 +19,7 @@ During playback, the gold ring shows the stereo mix from bass at the bottom to t
 
 ## Play a continuous mix
 
-Turn on **Mix** beside Loop, then press **Play**. You can also turn Mix on during playback. Klangwerk generates the next song ahead of time using the same settings as **Generate**. The songs overlap for the last two bars, or one bar for eight-bar songs. **Fading in** shows the incoming title.
+Turn on **Mix** beside Loop, then press **Play**. You can also turn Mix on during playback. Berlin School App generates the next song ahead of time using the same settings as **Generate**. The songs overlap for the last two bars, or one bar for eight-bar songs. **Fading in** shows the incoming title.
 
 Click the **heart** beside a title to save that song instantly. During a crossfade the heart still belongs to the main title. Once the title changes, you can save the new song. A filled heart opens **Library**. Only songs you save go into the library.
 
@@ -111,3 +113,9 @@ npm run preview
 ```
 
 Vitest covers deterministic composition, transposition, timing, transport behavior, MIDI decoding, PCM and MP3 encoding, and UI interactions. The production build is written to `dist/`.
+
+## Deploy
+
+Run the checks above and publish the contents of `dist/` at the root of [berlinschool.app](https://berlinschool.app/) over HTTPS. Redirect any alternate hostnames to that address. Serve the audio worklet in `/assets/` as JavaScript. Cache hashed assets long term and revalidate HTML and unversioned files on each visit.
+
+After deploying, check that `/og.png`, `/site.webmanifest`, `/robots.txt` and `/sitemap.xml` are public. Play a song and export a short clip. Saved libraries belong to the browser and origin where they were created and do not transfer automatically between domains.

@@ -49,7 +49,7 @@ export async function exportSong(
 ) {
   signal.throwIfAborted()
   onProgress(0, 'Preparing export')
-  const name = filename.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Klangwerk'
+  const name = filename.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Berlin School App'
   if (format === 'midi') {
     const midi = encodeMidi(song)
     signal.throwIfAborted()

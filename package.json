@@ -1,7 +1,7 @@
 {
-  "name": "klangwerk",
+  "name": "berlin-school-app",
   "version": "0.1.0",
-  "description": "A generative Berlin School music workstation",
+  "description": "Algorithmic song generator (math, not AI)",
   "scripts": {
     "test": "vitest run",
     "dev": "vite",
@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "lint": "eslint ."
   },
+  "homepage": "https://berlinschool.app/",
+  "author": "Fredi Bach (https://fredibach.com/)",
   "license": "MIT",
   "type": "module",
   "private": true,

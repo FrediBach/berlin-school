@@ -55,8 +55,8 @@ export function App() {
     <TooltipProvider delayDuration={450}>
       <header>
         <div className="shell topbar">
-          <div className="brand"><img alt="" src="/mark.svg" />KLANGWERK</div>
-          <div className="byline">Berlin School Generator</div>
+          <div className="brand"><img alt="" src="/mark.svg" />Berlin School App</div>
+          <div className="byline">Algorithmic song generator (math, not AI)</div>
           <div className="history">
             <Hint label="Undo"><Button aria-label="Undo" size="icon-sm" variant="ghost" disabled={!canUndo} onClick={undo}><Undo2 /></Button></Hint>
             <Hint label="Redo"><Button aria-label="Redo" size="icon-sm" variant="ghost" disabled={!canRedo} onClick={redo}><Redo2 /></Button></Hint>
@@ -77,14 +77,15 @@ export function App() {
         </div>
         <Arrangement song={song} edit={updateTrack} update={update} generateTrack={session.generateTrack}
           beat={transport.beat} seek={transport.seek} playing={transport.playing} />
-        <footer>
-          <div className="meter" aria-hidden>
-            {[left, right].map((level, i) => <div key={i}><span style={{ width: Math.sqrt(level) * 100 + '%' }} /></div>)}
-          </div>
-          <span>Master</span>
-          <div className="shortcuts"><kbd>Space</kbd> Play / pause <kbd>G</kbd> Generate</div>
-        </footer>
       </main>
+      <footer className="shell">
+        <div className="meter" aria-hidden>
+          {[left, right].map((level, i) => <div key={i}><span style={{ width: Math.sqrt(level) * 100 + '%' }} /></div>)}
+        </div>
+        <span>Master</span>
+        <span className="copyright">© 2026 <a href="https://fredibach.com/" target="_blank" rel="noopener noreferrer">Fredi Bach</a></span>
+        <div className="shortcuts"><kbd>Space</kbd> Play / pause <kbd>G</kbd> Generate</div>
+      </footer>
       {dialog && dialog !== 'library' && <ExportDialog {...dialog} close={close} />}
       {dialog === 'library' && <LibraryDialog library={session.library} close={close} save={save}
         saved={savedIndex !== -1} remove={index => setStorageError(!session.remove(index))}

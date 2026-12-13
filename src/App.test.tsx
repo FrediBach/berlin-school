@@ -27,6 +27,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('shows the app identity and links the footer credit to the author', () => {
+  render(<App />)
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByText('Berlin School App')).toBeTruthy()
+  expect(header.getByText('Algorithmic song generator (math, not AI)')).toBeTruthy()
+  const footer = screen.getByRole('contentinfo')
+  expect(footer.textContent).toContain('© 2026 Fredi Bach')
+  const author = within(footer).getByRole('link', { name: 'Fredi Bach' })
+  expect(author.getAttribute('href')).toBe('https://fredibach.com/')
+})
+
 it('edits and recalls the exact project, including generator and mixer values', async () => {
   const user = userEvent.setup()
   render(<App />)
