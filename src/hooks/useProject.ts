@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { compose } from '@/music/compose'
-import { freshSeed, newMelody, withSongSeed } from '@/music/variation'
+import { freshSeed, newMelody, newTrack, withSongSeed } from '@/music/variation'
 import { defaultSettings } from '@/music/defaults'
 import { trackIds, type Settings, type TrackId, type TrackSettings } from '@/music/types'
 
@@ -101,6 +101,9 @@ export function useProject() {
     while (nameFor(seed) === project.title) seed = freshSeed(settings, 'song', seed + 1)
     editProject(nameFor(seed), seed)
   }, [editProject, project.title, settings])
+  const generateTrack = useCallback((id: TrackId) => {
+    updateTrack(id, newTrack(song, id, entropy()))
+  }, [song, updateTrack])
   const shuffleVoices = useCallback(() => {
     update({ soundSeed: freshSeed(settings, 'voices', entropy()) })
   }, [settings, update])
@@ -124,7 +127,7 @@ export function useProject() {
   const save = () => savedIndex !== -1 || saveLibrary([project, ...library])
 
   return { project, song, update, updateTrack, editProject, load, undo, redo, canUndo: !!past.length, canRedo: !!future.length,
-    library, save, remove, savedIndex, generate, shuffleVoices, shuffleMelody }
+    library, save, remove, savedIndex, generate, generateTrack, shuffleVoices, shuffleMelody }
 }
 
 export type EditSettings = ReturnType<typeof useProject>['update']

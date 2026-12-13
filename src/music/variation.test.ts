@@ -3,15 +3,75 @@ import { parseMidi } from 'midi-file'
 import { encodeMidi } from '../export/midi'
 import { compose } from './compose'
 import { defaultSettings } from './defaults'
+import { harmony, scaleIntervals } from './harmony'
+import { stream } from './random'
 import { grooveIndex } from './sequence'
 import { resolveStyle, styles } from './styles'
-import { trackIds, type Settings } from './types'
-import { freshSeed, newMelody, withSongSeed } from './variation'
+import { scales, trackIds, type Settings } from './types'
+import { freshSeed, newMelody, newTrack, withSongSeed } from './variation'
 import { defaultSynth, isAnalog, resolveVoice, voices } from './voices'
 
 function palette(settings: Settings) {
   return trackIds.map(id => resolveVoice(settings, id))
 }
+
+it.each(trackIds)('regenerates only %s and keeps it in the same arrangement', id => {
+  const settings = { ...defaultSettings(), bars: 8, soundSeed: 12345 }
+  const song = compose(settings)
+  const track = newTrack(song, id, 789)
+  expect(track.pattern).not.toBe(settings.tracks[id].pattern)
+  expect(track.voice).toBe('Auto')
+  const next = { ...settings, tracks: { ...settings.tracks, [id]: track } }
+  const updated = compose(next)
+  expect(resolveVoice(next, id)).not.toBe(resolveVoice(settings, id))
+  if (id === 'lead') expect(resolveStyle(next)).not.toBe(resolveStyle(settings))
+  const events = (s: typeof song) => s.notes[id].map(n => [n.beat, n.midi])
+  expect(events(updated)).not.toEqual(events(song))
+  expect({ ...updated.notes, [id]: song.notes[id] }).toEqual(song.notes)
+  expect(compose(JSON.parse(JSON.stringify(next)))).toEqual(updated)
+  const shuffled = { ...next, soundSeed: freshSeed(next, 'voices', 555) }
+  expect(resolveVoice(shuffled, id)).not.toBe(resolveVoice(next, id))
+  for (const other of trackIds) {
+    if (other !== id) expect(resolveVoice(next, other)).toBe(resolveVoice(settings, other))
+  }
+})
+
+it.each(scales)('follows the original %s chords after regenerating every part separately', scale => {
+  const settings = { ...defaultSettings(), scale, bars: 16, root: 11, swing: 100, variation: 95 }
+  const chords = harmony(settings, stream(settings.seed, 0))
+  let song = compose(settings)
+  for (const id of trackIds) {
+    const track = newTrack(song, id, 42)
+    song = compose({ ...settings, tracks: { ...song.settings.tracks, [id]: track } })
+    const invalid = song.notes[id].find(({ midi, beat, duration }) => {
+      if (id === 'drums') return ![36, 38, 42, 46].includes(midi)
+      if (!scaleIntervals(scale).includes((midi - settings.root) % 12)) return true
+      const chord = chords[Math.floor(beat / 4)]
+      const interval = (midi - chord.bass) % 12
+      if (id === 'bass' && beat % 4 === 0) return interval !== 0
+      if (id === 'lead') {
+        // Short passing notes are free to use the rest of the scale.
+        return duration >= 1 && ![0, chord.third, chord.fifth].includes(interval)
+      }
+      return ![0, chord.third, chord.fifth, chord.color].includes(interval)
+    })
+    expect(invalid, id).toBeUndefined()
+  }
+})
+
+it('respects pinned voices, phrasing and mix settings, including a silent track', () => {
+  const settings = defaultSettings()
+  settings.leadStyle = 'Echoes'
+  Object.assign(settings.tracks.lead, { voice: 7, pattern: 999, octave: -1, mute: true, pan: 35, volume: 63 })
+  Object.assign(settings.tracks.drums, { voice: 2, activity: 0, solo: true })
+  const song = compose(settings)
+  for (const id of ['lead', 'drums'] as const) {
+    const track = newTrack(song, id, 0)
+    expect(track.pattern).toBeGreaterThanOrEqual(1)
+    expect(track.pattern).not.toBe(settings.tracks[id].pattern)
+    expect(track).toEqual({ ...settings.tracks[id], pattern: track.pattern })
+  }
+})
 
 it('retains previous library sounds and switches banks independently of the score and kit', () => {
   const settings = defaultSettings()

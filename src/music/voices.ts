@@ -65,14 +65,19 @@ export const voices = {
   ],
 } as const
 
-export function resolveVoice(settings: Settings, id: TrackId): number {
-  const choice = settings.tracks[id].voice
-  if (choice !== 'Auto') return choice
+export function voiceRange(settings: Settings, id: TrackId) {
   const analog = id !== 'drums' && synthSettings(settings).bank === 'Analog'
-  if (!analog && settings.version === 1 && settings.soundSeed === null) return 0
-  const random = stream(settings.soundSeed ?? settings.seed, 40 + trackIds.indexOf(id))
-  const length = voices[id].length
   const start = analog ? analogStart : 0
-  const end = analog || id === 'drums' ? length : analogStart
-  return start + Math.floor(random() * (end - start))
+  const end = analog || id === 'drums' ? voices[id].length : analogStart
+  return { start, count: end - start }
+}
+
+export function resolveVoice(settings: Settings, id: TrackId): number {
+  const { voice, voiceOffset = 0 } = settings.tracks[id]
+  if (voice !== 'Auto') return voice
+  const { start, count } = voiceRange(settings, id)
+  const classic = start === 0 && settings.version === 1 && settings.soundSeed === null
+  const random = stream(settings.soundSeed ?? settings.seed, 40 + trackIds.indexOf(id))
+  const index = classic ? 0 : Math.floor(random() * count)
+  return start + (index + voiceOffset) % count
 }

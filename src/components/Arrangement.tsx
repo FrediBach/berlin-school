@@ -5,7 +5,7 @@ import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from './ui/select'
 import { Choice, Hint, Parameter } from './Controls'
-import { directions, isAudible, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
+import { directions, isAudible, patternCount, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
 import { defaultSettings } from '@/music/defaults'
 import { isAnalog, resolveVoice, voices } from '@/music/voices'
 import { phrasingName, styles } from '@/music/styles'
@@ -88,7 +88,7 @@ function TrackEditor({ id, settings, edit, update }: TrackProps) {
             onClick={() => edit(id, { pattern: pattern - 1 })} disabled={pattern === 1}><ChevronLeft /></Button>
           <span className="font-mono w-9 text-center">{String(pattern).padStart(2, '0')}</span>
           <Button variant="outline" size="icon-sm" aria-label={'Next ' + name + ' pattern'}
-            onClick={() => edit(id, { pattern: pattern + 1 })} disabled={pattern === 999}><ChevronRight /></Button>
+            onClick={() => edit(id, { pattern: pattern + 1 })} disabled={pattern === patternCount}><ChevronRight /></Button>
         </div>
       </div>
       <Parameter label="Activity" value={activity} onChange={v => edit(id, { activity: v }, 'activity')} />
@@ -109,10 +109,11 @@ function TrackEditor({ id, settings, edit, update }: TrackProps) {
   )
 }
 
-function Lane({ id, settings, edit, update }: TrackProps) {
+function Lane({ id, settings, edit, update, generateTrack }: TrackProps & Pick<ArrangementProps, 'generateTrack'>) {
   const track = settings.tracks[id]
   const voice = voices[id][resolveVoice(settings, id)].name
   const { icon: Icon, name, color } = tracks[id]
+  const generateLabel = 'Generate ' + name
   const [open, setOpen] = useState(false)
   return (
     <div className="lane" style={{ '--lane': color } as CSSProperties}>
@@ -131,6 +132,9 @@ function Lane({ id, settings, edit, update }: TrackProps) {
                 </button>
               </Hint>
             })}
+            <Hint label={generateLabel}>
+              <button className="generate" aria-label={generateLabel} onClick={() => generateTrack(id)}>G</button>
+            </Hint>
           </div>
         </div>
         <div className="track-mix">
@@ -210,16 +214,17 @@ interface ArrangementProps {
   song: Song
   edit: EditTrack
   update: EditSettings
+  generateTrack: (id: TrackId) => void
   beat: number
   seek: (beat: number) => void
   playing: boolean
 }
 
-const Lanes = memo(function Lanes({ song, edit, update }: Pick<ArrangementProps, 'song' | 'edit' | 'update'>) {
-  return trackIds.map(id => <Lane key={id} settings={song.settings} id={id} edit={edit} update={update} />)
+const Lanes = memo(function Lanes({ song, ...actions }: Pick<ArrangementProps, 'song' | 'edit' | 'update' | 'generateTrack'>) {
+  return trackIds.map(id => <Lane key={id} settings={song.settings} id={id} {...actions} />)
 })
 
-export function Arrangement({ song, edit, update, beat, seek, playing }: ArrangementProps) {
+export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
   const { bars } = song.settings
@@ -268,7 +273,7 @@ export function Arrangement({ song, edit, update, beat, seek, playing }: Arrange
         </div>
       </div>
       <div className="tracks">
-        <Lanes song={song} edit={edit} update={update} />
+        <Lanes song={song} edit={edit} update={update} generateTrack={generateTrack} />
         <div className="timeline" ref={scroll}>
           <div className="score" style={{ width: zoom * 100 + '%' }}
             onPointerDown={e => {

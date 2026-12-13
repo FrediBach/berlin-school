@@ -74,7 +74,8 @@ export function App() {
           <Generator settings={project.settings} update={update} generate={generate}
             shuffleMelody={shuffleMelody} shuffleVoices={shuffleVoices} />
         </div>
-        <Arrangement song={song} edit={updateTrack} update={update} beat={transport.beat} seek={transport.seek} playing={transport.playing} />
+        <Arrangement song={song} edit={updateTrack} update={update} generateTrack={session.generateTrack}
+          beat={transport.beat} seek={transport.seek} playing={transport.playing} />
         <footer>
           <div className="meter" aria-hidden>
             {[left, right].map((level, i) => <div key={i}><span style={{ width: Math.sqrt(level) * 100 + '%' }} /></div>)}

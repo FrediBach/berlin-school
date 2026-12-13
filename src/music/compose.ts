@@ -4,7 +4,7 @@ import { sequence } from './sequence'
 import { onset } from './rhythm'
 import { patternSeed, stream } from './random'
 import { harmony, register, type Chord } from './harmony'
-import type { Note, Settings, Song, TrackId } from './types'
+import { trackIds, type Note, type Settings, type Song, type TrackId } from './types'
 
 // Eight broad sections, with a breakdown before the final build.
 const arrangement: Record<TrackId, number[]> = {
@@ -84,21 +84,25 @@ function percussion(settings: Settings) {
   return notes
 }
 
-export function compose(settings: Settings): Song {
-  const chords = harmony(settings, stream(settings.seed, 0))
-  const energy = (id: TrackId) => (bar: number) => intensity(settings, id, bar)
-  const sequencer = settings.version === 1 ? classicSequence : sequence
-  const melody = settings.version === 1 && settings.leadStyle === 'Auto' ? classicLead : lead
-  return {
-    settings,
-    totalBeats: settings.bars * 4,
-    notes: {
-      pulse: sequencer(settings, chords, 'pulse', energy('pulse')),
-      counter: sequencer(settings, chords, 'counter', energy('counter')),
-      bass: sequencer(settings, chords, 'bass', energy('bass')),
-      pads: pads(settings, chords),
-      lead: melody(settings, chords, energy('lead')),
-      drums: percussion(settings),
-    },
+function progression(settings: Settings) {
+  return harmony(settings, stream(settings.seed, 0))
+}
+
+export function composeTrack(settings: Settings, id: TrackId, chords = progression(settings)) {
+  const energy = (bar: number) => intensity(settings, id, bar)
+  if (id === 'drums') return percussion(settings)
+  if (id === 'pads') return pads(settings, chords)
+  if (id === 'lead') {
+    const melody = settings.version === 1 && settings.leadStyle === 'Auto' ? classicLead : lead
+    return melody(settings, chords, energy)
   }
+  const sequencer = settings.version === 1 ? classicSequence : sequence
+  return sequencer(settings, chords, id, energy)
+}
+
+export function compose(settings: Settings): Song {
+  const chords = progression(settings)
+  const notes = {} as Song['notes']
+  for (const id of trackIds) notes[id] = composeTrack(settings, id, chords)
+  return { settings, totalBeats: settings.bars * 4, notes }
 }

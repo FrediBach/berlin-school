@@ -6,9 +6,11 @@ export const scales = ['Minor', 'Major', 'Dorian', 'Phrygian', 'Mixolydian', 'Pe
 export type Scale = (typeof scales)[number]
 export const directions = ['Forward', 'Reverse', 'Pendulum', 'Random'] as const
 export type Direction = (typeof directions)[number]
+export const patternCount = 999
 
 export interface TrackSettings {
   voice: 'Auto' | number // index within the track's patch bank
+  voiceOffset?: number // rotate this track's Auto choice within its bank
   volume: number // 0..100
   mute: boolean
   solo: boolean

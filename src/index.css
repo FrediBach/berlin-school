@@ -208,7 +208,7 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 
 /* Shared row sizes keep the pinned controls aligned with the scrollable score. */
 .arrangement {
-  --left: clamp(225px, 17vw, 258px);
+  --left: clamp(256px, 19vw, 289px);
   --right: clamp(165px, 13vw, 200px);
   --row: clamp(47px, min(4.5vw, 5.5vh), 60px);
   --ruler: 25px;
@@ -232,11 +232,12 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .lane { height: var(--row); justify-content: space-between; border-top: 1px solid #28282b; }
 .track-label { width: var(--left); justify-content: space-between; padding: 0 20px 0 var(--padding); gap: 8px; }
 .instrument { gap: 12px; text-align: left; line-height: 1.25; padding: 3px 0; font-size: 13px; font-weight: 510; color: #e9e9eb; }
-.instrument small { display: block; white-space: nowrap; font-weight: 420; font-size: 11px; color: var(--soft); margin-top: 2px; }
+.instrument, .instrument span { min-width: 0; }
+.instrument small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 420; font-size: 11px; color: var(--soft); margin-top: 2px; }
 .track-editor [data-slot=select-trigger] { font-size: 13px; height: 32px; padding-inline: 9px; }
 .instrument svg { width: 21px; height: 21px; stroke: var(--lane); stroke-width: 1.9; stroke-linejoin: round; fill: none; }
 .instrument:hover, .instrument[aria-expanded=true] { color: var(--lane); }
-.mix-switches { gap: 6px; }
+.mix-switches { gap: 6px; flex-shrink: 0; }
 .mix-switches button {
   width: 25px;
   height: 24px;
@@ -247,6 +248,8 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
   border-radius: 4px;
 }
 .mix-switches button:hover { background: #303034; }
+.mix-switches .generate:hover { color: var(--primary); }
+.mix-switches .generate:active { background: var(--primary); border-color: var(--primary); color: #111; }
 .mix-switches [aria-pressed=true] { background: var(--lane); color: #111; border-color: var(--lane); }
 .mix-switches .mute[aria-pressed=true] { background: #e9dddb; border-color: #e9dddb; }
 .track-mix { width: var(--right); padding: 0 calc(var(--padding) - 6px) 0 22px; gap: 15px; color: var(--soft); }
@@ -311,7 +314,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .player-buttons .play { width: 36px; height: 36px; }
   .master { width: 13%; }
   .workspace { grid-template-columns: minmax(0, 1fr) 335px; }
-  .arrangement { --left: 211px; --right: 145px; }
+  .arrangement { --left: 242px; --right: 145px; }
   .track-label { padding-right: 14px; }
   .track-mix { padding-left: 14px; gap: 8px; }
   .instrument { gap: 9px; }
@@ -347,7 +350,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .dial-label { font-size: 12px; }
   .dial-control { width: 57px; }
   .dial-value { font-size: 12px; }
-  .arrangement { --left: 175px; --right: 49px; --row: 46px; }
+  .arrangement { --left: 205px; --right: 49px; --row: 46px; }
   .track-mix .fader, .zoom .fader { display: none; }
   .track-mix { padding: 0; justify-content: center; }
   .zoom { gap: 0; }
@@ -357,7 +360,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .instrument { font-size: 12px; }
   .instrument small { display: none; }
   .instrument svg { width: 18px; height: 18px; }
-  .mix-switches button { width: 23px; }
+  .mix-switches button { width: 24px; }
   .mix-switches { gap: 4px; }
   .ruler .half { visibility: hidden; }
   .shortcuts { display: none; }
@@ -388,7 +391,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .generate-actions button { height: 39px; }
   .dial-control { width: 59px; }
   .dial { gap: 0; }
-  .arrangement { --left: 130px; --right: 38px; --ruler: 22px; }
+  .arrangement { --left: 160px; --right: 38px; --ruler: 22px; }
   .arrangement .section-heading { margin-block: 9px 6px; }
   .instrument svg { display: none; }
   .instrument { color: var(--lane); }

@@ -16,6 +16,7 @@ Open the local URL printed by Vite. Press **Play** to start the audio engine. Th
 ## Compose a song
 
 - **Generate** changes the composition and every automatic voice. It keeps your tempo, key, scale, length, mix and manual choices. Click the seed beneath the title to enter a specific number or name the song.
+- Click **G** next to a track’s **M** and **S** to regenerate just that part against the current chord progression and groove. It picks a new pattern and changes the voice or kit if set to Auto. The lead also gets new phrasing when set to Auto. Playback continues in place. **Undo** restores the previous part in one step.
 - **Melody** rewrites just the lead. Leave **Phrasing** on Auto for a different style each time, or select Lyrical, Floating, Syncopated, Cascading, Angular or Echoes in the lead settings. Increase the lead's activity to fill more of the gaps between phrases.
 - **Voices** changes the sound of the same notes. Each pitched track has ten patches across two banks. Drums have three kits. Choose a voice in a track's settings to keep it when generating songs, changing banks or shuffling voices. Choose Auto to include that track again.
 - Change the tempo, root note, scale and length below the landscape. Songs use 4/4, with lengths from 8 to 128 bars and tempos from 60 to 160 BPM.
@@ -28,7 +29,7 @@ Open the local URL printed by Vite. Press **Play** to start the audio engine. Th
 | Shortcut | Action |
 | --- | --- |
 | Space | Play or pause |
-| G | Generate a new song |
+| G | Generate a new song (keyboard shortcut) |
 | Ctrl or ⌘ + Z | Undo |
 | Ctrl or ⌘ + Shift + Z | Redo |
 
