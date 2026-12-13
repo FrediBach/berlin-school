@@ -101,6 +101,12 @@ On *Nachtfahrt*, select **Analog → Vintage** and press **Play** for Mellotron 
 
 The four sliders affect held notes and are saved with the song. **Reset sliders** keeps the current bank and track assignments.
 
+## Balance the tracks
+
+**Generate** keeps your volume faders. In new songs, each built-in voice and drum kit has a small gain adjustment to keep its level close to other choices for that track. This applies to both Auto and manually selected sounds. Pulse and Counter also account for how long notes typically last at the song’s tempo and groove. These adjustments preserve accents, rests and changes in intensity across the song.
+
+Playback, MP3 and WAV stems use the same adjustment before pan, delay and reverb. Dry previews and MIDI keep their original levels. Earlier library songs retain their original mix until you generate a new song or enter a different seed.
+
 ## Shape the master bus
 
 Open the **sliders icon beside the master volume** to adjust the full mix during playback. Both stages start on. Toggle either one to compare, or use **Reset** to restore both stages without moving the volume fader.
@@ -148,6 +154,8 @@ The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings, se
 | Interface | [src/components](src/components) contains the deck, procedural artwork, generator, track controls, score and export dialogs. Reusable shadcn components live in `ui/`. |
 
 Keep per-track patch indexes and Auto ranges stable for saved songs. Slots 0–4 are Original in [patches.ts](src/audio/patches.ts), 5–9 are Analog in [analogPatches.ts](src/audio/analogPatches.ts), and Vintage starts at 10 in [vintagePatches.ts](src/audio/vintagePatches.ts). Match every patch with a name and MIDI program in [music/voices.ts](src/music/voices.ts).
+
+The voice gains in [balance.ts](src/audio/balance.ts) follow those same indexes. To measure a track after adding a patch, start `npm run dev` and run `await (await import('/src/audio/calibrate.ts')).calibrate('pulse')` in the browser console. [calibrate.ts](src/audio/calibrate.ts) renders four-bar stems from six songs, or ten for Pulse and Counter to cover short and sustained notes. It skips silent passages, compares each voice’s K-weighted level to the track median in each passage and averages the differences. The resulting trims are limited to ±3 dB. Keep existing trims stable for saved mixes.
 
 [oscillator.ts](src/audio/oscillator.ts) handles oscillator phase, pulse width, hard sync and pitch. [mellotron.ts](src/audio/mellotron.ts) builds a harmonic spectrum per key and adds tape motion and filtered noise. [analog.ts](src/audio/analog.ts) handles glide, saturation, filters and amplitude. The pad channel shares one [ensemble](src/audio/ensemble.ts) across notes.
 

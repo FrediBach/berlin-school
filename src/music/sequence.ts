@@ -21,6 +21,12 @@ export function grooveIndex(seed: number) {
   return Math.floor(stream(seed, 8)() * grooves.length)
 }
 
+// Nominal note length before swing, pattern articulation and individual accents.
+export function sequenceGateSeconds(settings: Settings, id: Part) {
+  const [stride, , , gate] = grooves[grooveIndex(settings.seed)][id]
+  return stride * gate * 15 / settings.bpm
+}
+
 const parts = {
   pulse: { lane: 1, low: 48, velocity: .59 },
   counter: { lane: 2, low: 57, velocity: .46 },

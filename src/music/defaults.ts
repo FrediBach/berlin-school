@@ -1,6 +1,8 @@
 import { defaultSynth } from './voices'
 import type { MasterBusSettings, Settings, TrackSettings } from './types'
 
+export const latestSongVersion = 5
+
 export const defaultMasterBus: MasterBusSettings = {
   compressor: true, threshold: -21, ratio: 2, attack: 25, release: 200,
   optimiser: true, target: -18, ceiling: -1,
@@ -14,7 +16,7 @@ function track(volume: number, pan: number, steps: number): TrackSettings {
 
 export function defaultSettings(): Settings {
   return {
-    version: 4,
+    version: latestSongVersion,
     synth: { ...defaultSynth },
     masterBus: { ...defaultMasterBus },
     leadStyle: 'Auto',

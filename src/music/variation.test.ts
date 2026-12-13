@@ -76,6 +76,26 @@ it('respects pinned voices, phrasing and mix settings, including a silent track'
   }
 })
 
+it('preserves version 4 faders, score, voices and MIDI at the same seed in version 5', () => {
+  const settings = defaultSettings()
+  expect(settings.version).toBe(5)
+  settings.tracks.pulse.volume = 0
+  settings.tracks.bass.volume = 100
+  settings.tracks.lead.volume = 43
+  settings.tracks.lead.voice = 11
+  const saved: Settings = { ...settings, version: 4, bars: 8, master: 65 }
+  const snapshot = JSON.stringify(saved)
+  const original = compose(saved)
+  const next = withSongSeed(saved, saved.seed)
+  const updated = compose(next)
+
+  expect(JSON.stringify(original.settings)).toBe(snapshot)
+  expect(next).toEqual({ ...saved, version: 5 })
+  expect(palette(next)).toEqual(palette(saved))
+  expect(updated.notes).toEqual(original.notes)
+  expect(encodeMidi(updated)).toEqual(encodeMidi(original))
+})
+
 it('retains previous library sounds and switches banks independently of the score and kit', () => {
   const settings = defaultSettings()
   const saved: Settings = { ...settings, version: 3, synth: undefined }

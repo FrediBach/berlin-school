@@ -1,6 +1,7 @@
-import { isAudible, trackIds, type Settings, type SynthSettings, type TrackId } from '../music/types'
+import { trackIds, type Settings, type SynthSettings, type TrackId } from '../music/types'
 import { isAnalog, resolveVoice, synthSettings } from '../music/voices'
 import type { SynthListener } from './analog'
+import { trackGain } from './balance'
 import { createEnsemble } from './ensemble'
 import { createMaster } from './master'
 import { noiseBuffer } from './voices'
@@ -92,10 +93,8 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
       else param.setTargetAtTime(value, now, 0.014)
     }
     for (const id of trackIds) {
-      const track = settings.tracks[id]
-      const audible = track.activity > 0 && (stem ? id === stem : isAudible(settings, id))
-      set(channels[id].gain.gain, audible ? (track.volume / 100) ** 1.5 : 0)
-      set(channels[id].pan.pan, track.pan / 100)
+      set(channels[id].gain.gain, trackGain(settings, id, stem))
+      set(channels[id].pan.pan, settings.tracks[id].pan / 100)
     }
     const synth = synthSettings(settings)
     const pads = isAnalog('pads', resolveVoice(settings, 'pads'))
