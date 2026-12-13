@@ -1,15 +1,16 @@
 import type { TrackId } from '../music/types'
+import type { TapeVoice } from './mellotron'
 
-// Each oscillator has its own tuning. Pulse duty is the fraction of a period
-// spent high, and is swept slowly around the specified value.
-export type Vco = [wave: 'saw' | 'pulse' | 'triangle', ratio: number, cents: number, level: number, duty?: number]
+// The last value sets pulse duty or the starting slave/master ratio for sync.
+export type Vco = [wave: 'saw' | 'pulse' | 'triangle' | 'sync', ratio: number, cents: number, level: number, shape?: number]
 
-export interface AnalogPatch {
-  vcos: Vco[]
+export type AnalogPatch = ({ vcos: Vco[] } | { tape: TapeVoice }) & {
   level: number
   amp: [attack: number, decay: number, sustain: number, release: number]
   // Cutoff in Hz at the part's reference pitch. Envelope amount in octaves.
+  // Emphasis is Q in dB, or the fraction of critical feedback for a ladder.
   filter: [cutoff: number, emphasis: number, amount: number, attack: number, decay: number, sustain: number]
+  filterModel?: 'ladder' | 'two-pole'
   sweep: [octaves: number, hz: number]
   drive: number
   glide?: number

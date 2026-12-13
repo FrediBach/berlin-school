@@ -2,6 +2,7 @@ import type { Note, SynthSettings, TrackId } from '../music/types'
 import { defaultSynth } from '../music/voices'
 import type { AnalogPatch } from './analogPatches'
 import { sweepFilter, type FilterPoint } from './contour'
+import { mellotron } from './mellotron'
 import { modulation, oscillator } from './oscillator'
 
 type Part = Exclude<TrackId, 'drums'>
@@ -60,21 +61,42 @@ export function amplitude(param: AudioParam, patch: AnalogPatch, peak: number, t
   param.linearRampToValueAtTime(0, end + release)
 }
 
+interface FilterStage {
+  ratio: number
+  q: number // Web Audio lowpass Q in dB
+}
+
+export function filterStages(patch: AnalogPatch): FilterStage[] {
+  const emphasis = patch.filter[1]
+  if (patch.filterModel === 'ladder') {
+    // Factor a four-pole ladder's small-signal denominator (1 + s)^4 + 4r
+    // into two biquads. Feedback moves one pole pair toward resonance and
+    // the other away. Keep DC gain normalized by the biquads.
+    const pole = emphasis ** .25
+    return [-pole, pole].map(x => {
+      const ratio = Math.hypot(1 + x, x)
+      return { ratio, q: 20 * Math.log10(ratio / (2 * (1 + x))) }
+    })
+  }
+  const first = { ratio: 1, q: emphasis }
+  // Original Analog patches use a damped second section to avoid
+  // doubling the resonant peak on accents.
+  return patch.filterModel === 'two-pole' ? [first] : [first, { ratio: 1.14, q: -3 }]
+}
+
 function lowpass(
   ctx: BaseAudioContext, patch: AnalogPatch, note: Note, id: Part,
-  timing: Timing, motion: GainNode, second: boolean,
+  timing: Timing, motion: GainNode, stage: FilterStage,
 ) {
   const { at, elapsed, gate } = timing
   const start = at - elapsed
-  const [cutoff, emphasis, amount, rise, fall, sustain] = patch.filter
+  const [cutoff, , amount, rise, fall, sustain] = patch.filter
   const filter = ctx.createBiquadFilter()
-  // Cascaded 12 dB/octave sections. Keep the second section damped so the
-  // first one can ring on accents without doubling the resonant peak.
   filter.type = 'lowpass'
-  filter.Q.value = second ? -3 : emphasis
+  filter.Q.value = stage.q
   motion.connect(filter.detune)
   const key = (note.midi - reference[id]) / 12
-  const base = cutoff * 2 ** (key * tracking[id]) * (second ? 1.14 : 1)
+  const base = cutoff * 2 ** (key * tracking[id]) * stage.ratio
   const excursion = amount * (.32 + .97 * note.velocity)
   const attack = Math.min(rise, gate * .76)
   const decay = Math.min(fall, gate - attack)
@@ -94,7 +116,7 @@ function lowpass(
 }
 
 export function analogVoice(
-  bus: AudioNode, id: Part, note: Note, at: number, gate: number, patch: AnalogPatch,
+  bus: AudioNode, noise: AudioBuffer, id: Part, note: Note, at: number, gate: number, patch: AnalogPatch,
   articulation?: Articulation,
 ) {
   const ctx = bus.context
@@ -109,10 +131,6 @@ export function analogVoice(
     return octaves * 1200 * (.71 * Math.sin(phase + color) + .29 * Math.sin(2.37 * phase - color))
   })
   const timing = { at, elapsed, gate: gate + elapsed }
-  const first = lowpass(ctx, patch, note, id, timing, motion.depth, false)
-  const second = lowpass(ctx, patch, note, id, timing, motion.depth, true)
-  sweepFilter(first.detune, note, at, articulation)
-  sweepFilter(second.detune, note, at, articulation)
   const input = ctx.createGain()
   const shaper = ctx.createWaveShaper()
   shaper.curve = saturation
@@ -124,13 +142,20 @@ export function analogVoice(
   coupling.type = 'highpass'
   coupling.frequency.value = 18
   coupling.Q.value = -3
+  let signal = input.connect(shaper).connect(trim).connect(coupling)
+  for (const stage of filterStages(patch)) {
+    const filter = lowpass(ctx, patch, note, id, timing, motion.depth, stage)
+    sweepFilter(filter.detune, note, at, articulation)
+    signal = signal.connect(filter)
+  }
   const amp = ctx.createGain()
-  input.connect(shaper).connect(trim).connect(coupling).connect(first).connect(second).connect(amp).connect(bus)
+  signal.connect(amp).connect(bus)
   amplitude(amp.gain, patch, patch.level * note.velocity, timing)
 
   const slide = portamento(note, timing.gate, seconds, patch.glide ?? 0, previous)
   const pitch = { at, hz, time, duration, ...slide, color, elapsed }
-  const depths = patch.vcos.map((vco, i) => oscillator(input, vco, i, patch, pitch))
+  const depths = 'tape' in patch ? mellotron(input, patch.tape, pitch, noise)
+    : patch.vcos.map((vco, i) => oscillator(input, vco, i, patch, pitch))
 
   function apply(synth: SynthSettings, smooth = true) {
     function set(param: AudioParam, value: number) {

@@ -77,7 +77,7 @@ export function App() {
             shuffleMelody={shuffleMelody} shuffleVoices={shuffleVoices} />
         </div>
         <Arrangement song={song} midi={transport.midi} edit={updateTrack} update={update} generateTrack={session.generateTrack}
-          beat={transport.beat} seek={transport.seek} playing={transport.playing} previewDrum={transport.previewDrum} />
+          beat={transport.beat} seek={transport.seek} playing={transport.playing} preview={transport.preview} />
       </main>
       <footer className="shell">
         <div className="meter" aria-hidden>

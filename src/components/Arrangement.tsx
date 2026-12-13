@@ -1,17 +1,18 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, Drum, Layers, Maximize, Minus, Plus, SlidersHorizontal, Waves } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, Drum, Layers, Maximize, Minus, Plus, SlidersHorizontal, Volume2, Waves } from 'lucide-react'
 import { Slider } from './ui/slider'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from './ui/select'
 import { Choice, Hint, Parameter } from './Controls'
-import { directions, isAudible, patternCount, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
+import { directions, isAudible, patternCount, synthBanks, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
 import { defaultSettings } from '@/music/defaults'
 import type { Section } from '@/music/form'
-import { machines, padNames, pads, type Machine } from '@/music/drums'
-import { analogStart, machineStart, resolveVoice, voices } from '@/music/voices'
+import { machines, padNames, pads } from '@/music/drums'
+import { machineStart, resolveVoice, synthRange, synthSettings, voices } from '@/music/voices'
 import { phrasingName, styles } from '@/music/styles'
 import type { EditSettings, EditTrack } from '@/hooks/useProject'
+import type { Transport } from '@/hooks/useTransport'
 import type { MidiDevices } from '@/hooks/useMidi'
 import { clamp } from '@/lib/utils'
 
@@ -33,7 +34,7 @@ const tracks = {
 }
 
 type VoiceProps = { id: TrackId; settings: Settings; edit: EditTrack; midi: MidiDevices }
-type TrackProps = VoiceProps & Pick<ArrangementProps, 'update' | 'previewDrum'>
+type TrackProps = VoiceProps & Pick<ArrangementProps, 'update' | 'preview'>
 const channels = Array.from({ length: 16 }, (_, i) => i + 1)
 
 function midiStatus({ supported, pending, ready, error, outputs }: MidiDevices, outputId: string) {
@@ -77,7 +78,11 @@ function MidiOptions({ id, settings, edit, midi }: VoiceProps) {
 
 function VoiceChoice({ id, settings, edit, midi }: VoiceProps) {
   const { voice, midi: route } = settings.tracks[id]
-  const split = id === 'drums' ? machineStart : analogStart
+  const active = synthSettings(settings).bank
+  const groups = id === 'drums' ? [
+    { bank: 'Drum machines', start: machineStart, count: machines.length },
+    { bank: 'Original', start: 0, count: machineStart },
+  ] : [active, ...synthBanks.filter(bank => bank !== active)].map(bank => ({ bank, ...synthRange(id, bank) }))
   function select(value: string) {
     if (value === 'MIDI') {
       edit(id, { midi: { outputId: '', channel: id === 'drums' ? 10 : trackIds.indexOf(id) + 1 } })
@@ -97,11 +102,11 @@ function VoiceChoice({ id, settings, edit, midi }: VoiceProps) {
           {voice === 'Auto' ? 'Auto · ' + voices[id][resolveVoice(settings, id)].name : 'Auto'}
         </SelectItem>
         <SelectItem value="MIDI">MIDI</SelectItem>
-        {[id === 'drums' ? 'Drum machines' : 'Analog', 'Original'].map(bank =>
+        {groups.map(({ bank, start, count }) =>
           <SelectGroup key={bank}>
             <SelectSeparator />
             <SelectLabel>{bank}</SelectLabel>
-            {bank === 'Original' ? choices.slice(0, split) : choices.slice(split)}
+            {choices.slice(start, start + count)}
           </SelectGroup>
         )}
       </SelectContent>
@@ -109,7 +114,7 @@ function VoiceChoice({ id, settings, edit, midi }: VoiceProps) {
   )
 }
 
-function TrackSound({ previewDrum, ...props }: VoiceProps & Pick<TrackProps, 'previewDrum'>) {
+function TrackSound({ preview, ...props }: VoiceProps & Pick<TrackProps, 'preview'>) {
   const { id, settings } = props
   const machine = id === 'drums' && !settings.tracks[id].midi
     ? machines[resolveVoice(settings, id) - machineStart]?.name : undefined
@@ -127,7 +132,7 @@ function TrackSound({ previewDrum, ...props }: VoiceProps & Pick<TrackProps, 'pr
         <div className="drum-pads" role="group" aria-label={machine + ' preview pads'}>
           {pads[machine].map(note => (
             <Button key={note} variant="outline" size="xs" aria-label={'Preview ' + padNames[note]}
-              onClick={() => previewDrum(machine, note)}>{padNames[note]}</Button>
+              onClick={() => preview({ machine, note })}>{padNames[note]}</Button>
           ))}
         </div>
       )}
@@ -135,7 +140,7 @@ function TrackSound({ previewDrum, ...props }: VoiceProps & Pick<TrackProps, 'pr
   )
 }
 
-function TrackEditor({ id, settings, edit, update, midi, previewDrum }: TrackProps) {
+function TrackEditor({ id, settings, edit, update, midi, preview }: TrackProps) {
   const track = settings.tracks[id]
   const reset = () => update({
     tracks: { ...settings.tracks, [id]: defaultSettings().tracks[id] },
@@ -148,9 +153,16 @@ function TrackEditor({ id, settings, edit, update, midi, previewDrum }: TrackPro
     <PopoverContent aria-label={name + ' settings'} className={'track-editor grid gap-3' + (id === 'drums' ? ' drum-editor' : '')} align="end" sideOffset={8}>
       <div className="flex justify-between items-center">
         <h3 className="font-medium">{name}</h3>
-        <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={reset}>Reset track</Button>
+        <div className="flex items-center gap-1">
+          {id !== 'drums' && !track.midi && (
+            <Button size="xs" variant="outline" aria-label={'Preview ' + name + ' voice'} onClick={() => preview(id)}>
+              <Volume2 /> Preview
+            </Button>
+          )}
+          <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={reset}>Reset track</Button>
+        </div>
       </div>
-      <TrackSound id={id} settings={settings} edit={edit} midi={midi} previewDrum={previewDrum} />
+      <TrackSound id={id} settings={settings} edit={edit} midi={midi} preview={preview} />
       {id === 'lead' && <div className="setting-row">
         Phrasing
         <Choice label="Lead phrasing" items={['Auto', ...styles] as const}
@@ -186,7 +198,7 @@ function TrackEditor({ id, settings, edit, update, midi, previewDrum }: TrackPro
   )
 }
 
-function Lane({ id, settings, edit, update, generateTrack, midi, previewDrum }: TrackProps & Pick<ArrangementProps, 'generateTrack'>) {
+function Lane({ id, settings, edit, update, generateTrack, midi, preview }: TrackProps & Pick<ArrangementProps, 'generateTrack'>) {
   const track = settings.tracks[id]
   const voice = track.midi
     ? (midi.outputs.has(track.midi.outputId) ? 'MIDI' : 'MIDI offline') + ' · Ch ' + track.midi.channel
@@ -223,7 +235,7 @@ function Lane({ id, settings, edit, update, generateTrack, midi, previewDrum }: 
             <Button variant="ghost" size="icon-sm" aria-label={name + ' settings'}><SlidersHorizontal /></Button>
           </PopoverTrigger>
         </div>
-        <TrackEditor id={id} settings={settings} edit={edit} update={update} midi={midi} previewDrum={previewDrum} />
+        <TrackEditor id={id} settings={settings} edit={edit} update={update} midi={midi} preview={preview} />
       </Popover>
     </div>
   )
@@ -288,7 +300,7 @@ const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: nu
 interface ArrangementProps {
   song: Song
   midi: MidiDevices
-  previewDrum: (machine: Machine, note: number) => void
+  preview: Transport['preview']
   edit: EditTrack
   update: EditSettings
   generateTrack: (id: TrackId) => void
@@ -297,7 +309,7 @@ interface ArrangementProps {
   playing: boolean
 }
 
-const Lanes = memo(function Lanes({ song, ...actions }: Pick<ArrangementProps, 'song' | 'edit' | 'update' | 'generateTrack' | 'midi' | 'previewDrum'>) {
+const Lanes = memo(function Lanes({ song, ...actions }: Pick<ArrangementProps, 'song' | 'edit' | 'update' | 'generateTrack' | 'midi' | 'preview'>) {
   return trackIds.map(id => <Lane key={id} settings={song.settings} id={id} {...actions} />)
 })
 
@@ -339,7 +351,7 @@ const Ruler = memo(function Ruler({ bars, zoom }: { bars: number; zoom: number }
   )
 })
 
-export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing, midi, previewDrum }: ArrangementProps) {
+export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing, midi, preview }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
   const { bars } = song.settings
@@ -392,7 +404,7 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
       </div>
       <div className="tracks">
         {song.sections && <SectionJump sections={song.sections} bar={bar} jump={jump} />}
-        <Lanes song={song} edit={edit} update={update} generateTrack={generateTrack} midi={midi} previewDrum={previewDrum} />
+        <Lanes song={song} edit={edit} update={update} generateTrack={generateTrack} midi={midi} preview={preview} />
         <div className="timeline" ref={scroll}>
           <div className="score" style={{ width: zoom * 100 + '%' }}
             onPointerDown={e => {

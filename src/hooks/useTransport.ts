@@ -3,11 +3,12 @@ import { Player } from '@/audio'
 import { clamp } from '@/lib/utils'
 import { currentPlan, defaultMix, nextMixStep, type MixPlan } from '@/music/mix'
 import type { Machine } from '@/music/drums'
-import type { Settings, Song } from '@/music/types'
+import type { Settings, Song, TrackId } from '@/music/types'
 import { nameFor, type useProject } from './useProject'
 import { useMidi } from './useMidi'
 
 type Session = Pick<ReturnType<typeof useProject>, 'song' | 'prepareNext' | 'advance'>
+type Preview = Exclude<TrackId, 'drums'> | { machine: Machine; note: number }
 
 export function useTransport({ song, prepareNext, advance }: Session) {
   const player = useRef<Player | null>(null)
@@ -98,15 +99,16 @@ export function useTransport({ song, prepareNext, advance }: Session) {
     player.current?.readSpectrum(bands)
   }, [])
 
-  const previewDrum = useCallback(async (machine: Machine, note: number) => {
+  const preview = useCallback(async (sound: Preview) => {
     setError('')
     try {
       const engine = player.current ??= new Player()
-      await engine.previewDrum(machine, note, song.settings.master, song.settings.bpm)
+      if (typeof sound === 'string') await engine.previewVoice(sound, song.settings)
+      else await engine.previewDrum(sound.machine, sound.note, song.settings.master, song.settings.bpm)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not preview this drum.')
+      setError(err instanceof Error ? err.message : 'Could not preview this sound.')
     }
-  }, [song.settings.master, song.settings.bpm])
+  }, [song.settings])
 
   function pause() {
     const engine = player.current
@@ -142,7 +144,7 @@ export function useTransport({ song, prepareNext, advance }: Session) {
   const next = playing && mix ? player.current?.getIncoming() : undefined
   const incoming = next && nameFor(next.settings.seed)
   return { playing, beat, seek, toggle, pause, stop, loop, setLoop, mix, setMix, incoming, error, levels, masterLevels,
-    readSpectrum, mixPlan, configureMix, midi, previewDrum }
+    readSpectrum, mixPlan, configureMix, midi, preview }
 }
 
 export type Transport = ReturnType<typeof useTransport>

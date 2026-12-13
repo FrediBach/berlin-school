@@ -1,11 +1,13 @@
 import type { Machine } from '../music/drums'
+import { register } from '../music/harmony'
 import { trackIds, type Settings, type Song, type TrackId } from '../music/types'
-import { resolveVoice } from '../music/voices'
+import { resolveVoice, synthSettings } from '../music/voices'
 import { hit } from './drums'
 import { prepareMaster } from './master'
 import { midiAudible, MidiPlayback } from './midi'
 import { createRack, type Rack } from './rack'
 import { schedule } from './schedule'
+import { noiseBuffer, voice } from './voices'
 
 function meters(output: AudioNode) {
   const splitter = output.context.createChannelSplitter(2)
@@ -96,6 +98,8 @@ export class Player {
   private midi = new MidiPlayback()
   private context?: AudioContext
   private preview?: GainNode
+  private previewNoise?: AudioBuffer
+  private previewNote?: GainNode
   private song?: Song
   private rack?: Rack
   private meters?: ReturnType<typeof meters>
@@ -112,9 +116,9 @@ export class Player {
   private transition?: number
   private lastSeek = -Infinity
 
-  // A separate, dry audition path keeps live pad presses from choking
-  // sequenced notes or interrupting a paused song.
-  async previewDrum(machine: Machine, midi: number, master: number, bpm: number) {
+  // A dry audition bus lets previews follow master mute without starting
+  // the transport or interrupting any sequenced notes.
+  private async previewBus(master: number) {
     const ctx = this.context ??= new AudioContext()
     if (!this.preview) {
       this.preview = ctx.createGain()
@@ -122,8 +126,33 @@ export class Player {
       this.preview.connect(ctx.destination)
     }
     await ctx.resume()
-    if (this.context !== ctx) return
-    hit(this.preview, machine, midi, .8, ctx.currentTime, 60 / bpm)
+    if (this.context === ctx) return this.preview
+  }
+
+  async previewDrum(machine: Machine, midi: number, master: number, bpm: number) {
+    const bus = await this.previewBus(master)
+    if (bus) hit(bus, machine, midi, .8, bus.context.currentTime, 60 / bpm)
+  }
+
+  async previewVoice(id: Exclude<TrackId, 'drums'>, settings: Settings) {
+    const bus = await this.previewBus(settings.master)
+    if (!bus) return
+    const ctx = bus.context
+    const at = ctx.currentTime
+    // Fade the previous audition so even long pad releases can be compared.
+    this.previewNote?.gain.setTargetAtTime(0, at, .012)
+    const output = this.previewNote = ctx.createGain()
+    output.connect(bus)
+    const noise = this.previewNoise ??= noiseBuffer(ctx, 1)
+    const low = { pulse: 51, counter: 60, bass: 30, pads: 50, lead: 63 }[id]
+    const root = register(settings.root, low) + 12 * settings.tracks[id].octave
+    const gate = { pulse: .22, counter: .35, bass: .65, pads: 2, lead: 1.1 }[id]
+    const seconds = 60 / settings.bpm
+    for (const midi of id === 'pads' ? [root, root + 7] : [root]) {
+      const note = { midi, beat: 0, velocity: .8, duration: gate / seconds }
+      voice(output, noise, id, note, at, gate, resolveVoice(settings, id),
+        { seconds, elapsed: 0, settings: synthSettings(settings) })
+    }
   }
 
   async play(song: Song, beat: number) {
@@ -278,6 +307,8 @@ export class Player {
     this.pause()
     this.preview?.disconnect()
     this.preview = undefined
+    this.previewNote = undefined
+    this.previewNoise = undefined
     void this.context?.close()
     this.context = undefined
   }

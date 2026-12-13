@@ -25,8 +25,10 @@ export interface TrackSettings {
   activity: number // 0..100 relative to default 50
 }
 
+export const synthBanks = ['Analog', 'Vintage', 'Original'] as const
+
 export interface SynthSettings {
-  bank: 'Analog' | 'Original'
+  bank: (typeof synthBanks)[number]
   drive: number
   drift: number
   motion: number

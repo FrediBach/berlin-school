@@ -1,5 +1,6 @@
 import type { TrackId } from '../music/types'
 import { analogPatches } from './analogPatches'
+import { vintagePatches } from './vintagePatches'
 
 type PitchTrack = Exclude<TrackId, 'drums'>
 type Wave = Exclude<OscillatorType, 'custom'> | 'pulse'
@@ -161,9 +162,9 @@ const originals: Record<PitchTrack, Patch[]> = {
 }
 
 export const patches = {
-  pulse: [...originals.pulse, ...analogPatches.pulse],
-  counter: [...originals.counter, ...analogPatches.counter],
-  bass: [...originals.bass, ...analogPatches.bass],
-  pads: [...originals.pads, ...analogPatches.pads],
-  lead: [...originals.lead, ...analogPatches.lead],
+  pulse: [...originals.pulse, ...analogPatches.pulse, ...vintagePatches.pulse],
+  counter: [...originals.counter, ...analogPatches.counter, ...vintagePatches.counter],
+  bass: [...originals.bass, ...analogPatches.bass, ...vintagePatches.bass],
+  pads: [...originals.pads, ...analogPatches.pads, ...vintagePatches.pads],
+  lead: [...originals.lead, ...analogPatches.lead, ...vintagePatches.lead],
 }

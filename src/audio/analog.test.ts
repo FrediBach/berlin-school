@@ -1,6 +1,24 @@
 import { expect, it, vi } from 'vitest'
-import { amplitude, portamento } from './analog'
+import { amplitude, filterStages, portamento } from './analog'
 import { analogPatches } from './analogPatches'
+import { vintagePatches } from './vintagePatches'
+
+it('gives the Moog patches the normalized four-pole response and the Odyssey a two-pole rolloff', () => {
+  const [moog, odyssey] = vintagePatches.lead
+  expect(filterStages(odyssey)).toHaveLength(1)
+  const stages = filterStages(moog)
+  expect(stages).toHaveLength(2)
+  const feedback = 4 * moog.filter[1]
+  for (const frequency of [.1, .8, 1, 2, 4]) {
+    const gain = stages.reduce((level, { q, ratio }) => {
+      const f = frequency / ratio
+      return level / Math.hypot(1 - f ** 2, f / 10 ** (q / 20))
+    }, 1)
+    const real = 1 - 6 * frequency ** 2 + frequency ** 4 + feedback
+    const imaginary = 4 * frequency * (1 - frequency ** 2)
+    expect(gain).toBeCloseTo((1 + feedback) / Math.hypot(real, imaginary), 6)
+  }
+})
 
 it('glides from a nearby note in the same phrase and limits the slide on fast steps', () => {
   const previous = { midi: 60, velocity: .8, beat: 0, duration: .9 }

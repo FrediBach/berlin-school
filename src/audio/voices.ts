@@ -73,7 +73,7 @@ export function voice(
   if (id === 'drums') return percussion(bus, noise, note, at, kits[index], articulation?.seconds)
   const ctx = bus.context
   const patch = patches[id][index]
-  if ('vcos' in patch) return analogVoice(bus, id, note, at, gate, patch, articulation)
+  if ('amp' in patch) return analogVoice(bus, noise, id, note, at, gate, patch, articulation)
   const hz = 440 * 2 ** ((note.midi - 69) / 12)
   const peak = patch.level * note.velocity
   const attack = Math.min(patch.attack, gate * 0.6)

@@ -7,7 +7,7 @@ import { clamp } from '@/lib/utils'
 import { defaultSettings } from '@/music/defaults'
 import { defaultSynth, synthSettings } from '@/music/voices'
 import type { EditSettings } from '@/hooks/useProject'
-import { trackIds, type Settings } from '@/music/types'
+import { synthBanks, trackIds, type Settings } from '@/music/types'
 
 const controls = {
   density: ['Density', 'How many notes play'],
@@ -38,15 +38,17 @@ function SynthEditor({ settings, update }: { settings: Settings; update: EditSet
       </PopoverTrigger>
       <PopoverContent aria-label="Synth settings" className="synth-editor grid gap-3" align="end" sideOffset={8} collisionPadding={12}>
         <h3 className="font-medium">Voice bank</h3>
-        <div role="group" aria-label="Voice bank" className="grid grid-cols-2 gap-1">
-          {(['Analog', 'Original'] as const).map(bank =>
+        <div role="group" aria-label="Voice bank" className="grid grid-cols-3 gap-1">
+          {synthBanks.map(bank =>
             <Button key={bank} size="sm" variant={synth.bank === bank ? 'default' : 'secondary'}
               aria-pressed={synth.bank === bank} onClick={() => update({ synth: { ...synth, bank } })}>
               {bank}
             </Button>
           )}
         </div>
-        <p className="text-muted-foreground text-xs">Only synth tracks set to Auto follow this bank.</p>
+        <p className="text-muted-foreground text-xs">
+          Only synth tracks set to Auto follow this bank. Try Vintage for Moog, ARP and Mellotron sounds.
+        </p>
         <div className="flex justify-between items-center border-t pt-3">
           <h3 className="font-medium">Analog controls</h3>
           <Button size="xs" variant="ghost" className="text-muted-foreground"
@@ -57,8 +59,8 @@ function SynthEditor({ settings, update }: { settings: Settings; update: EditSet
             onChange={v => update({ synth: { ...synth, [id]: v } }, 'synth-' + id)} />
         )}
         <p className="text-muted-foreground text-xs">
-          Drive adds saturation, Drift varies tuning and Motion sweeps the filters.
-          Ensemble widens the pads. These controls affect Analog voices only.
+          On Analog and Vintage voices, Drive adds saturation, Drift varies tuning and Motion sweeps the filters.
+          Ensemble widens the pads.
         </p>
       </PopoverContent>
     </Popover>

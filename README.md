@@ -40,7 +40,7 @@ In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass
 - **Generate** changes the composition and every automatic voice. It keeps your tempo, key, scale, length, mix and manual choices. Click the seed beneath the title to enter a specific number or name the song.
 - Click **G** next to a track’s **M** and **S** to regenerate just that part against the current chord progression and groove. It picks a new pattern and changes the voice or kit if set to Auto. The lead also gets new phrasing when set to Auto. Playback continues in place. **Undo** restores the previous part in one step.
 - **Melody** rewrites just the lead. Leave **Phrasing** on Auto for a different style each time, or select Lyrical, Floating, Syncopated, Cascading, Angular or Echoes in the lead settings. Increase the lead's activity to fill more of the gaps between phrases.
-- **Voices** changes the sound of the same notes. Each pitched track has ten patches across two banks. Drums have four drum machines and three original kits. Choose a voice in a track's settings to keep it when generating songs, changing banks or shuffling voices. Choose Auto to include that track again.
+- **Voices** changes the sound of the same notes. There are 66 pitched patches across three banks, plus four drum machines and three original kits. Choose a voice in a track's settings to keep it when generating songs, changing banks or shuffling voices. Choose Auto to include that track again.
 - Change the tempo, root note, scale and length below the landscape. Songs use 4/4, with lengths from 8 to 128 bars and tempos from 60 to 160 BPM.
 - Drag a knob up or down, tap its outer arc, or use the arrow keys. Hold Shift while dragging for fine control. Double-click a knob to restore its default.
 - **Density** adjusts the number of notes within each section. **Variation** controls how much the sequences and lead change, how quickly chords move and how far the synth filters sweep across the arrangement. At zero, the piece still builds and recedes. **Swing** offsets alternating sixteenths. **Brightness**, **Delay** and **Reverb** shape the sound.
@@ -74,14 +74,30 @@ Older library entries retain their drum patterns and Auto choices. **Analog**, *
 
 ## Shape the synth sound
 
-Open **Analog** in the Generator header to switch between **Analog** and **Original** during playback. The bank applies to synth tracks set to Auto. You can mix both banks by picking individual voices in the track settings. Older snapshots open with their original sounds. New songs start with Analog unless you have chosen a bank.
+Open the bank button in the Generator header to switch between **Analog**, **Vintage** and **Original** during playback. The bank applies to synth tracks set to Auto. You can mix banks by picking individual voices in the track settings. Older snapshots open with their original sounds. New songs start with Analog unless you have chosen a bank.
+
+Open a pitched track and click **Preview** to hear a dry note in the song's key and the track's octave. Pads play an open fifth. Preview works with playback stopped, follows master volume and leaves the score alone.
+
+### Try the Vintage bank
+
+On *Nachtfahrt*, select **Analog → Vintage** and press **Play** for Mellotron Strings. Jump to **Theme** for the ARP Odyssey lead over Moog Modular and Minimoog Bass. The 16 patches are original, sample-free approximations. The Mellotron voices synthesize the sound of recorded instruments on tape, including a slight pitch dip at the attack, wow and flutter.
+
+| Track | Vintage voices |
+| --- | --- |
+| Pulse | ARP 2600 Pluck, SH-101 Pulse, Moog Modular |
+| Counter | Oberheim SEM, Moog Bells, ARP Sync |
+| Bass | Minimoog Bass, ARP 2600 Bass, Moog Taurus |
+| Pads | Solina Strings, Mellotron Choir, Mellotron Strings, CS-80 Brass |
+| Lead | Minimoog Lead, ARP Odyssey, Mellotron Flute |
+
+### Adjust Analog and Vintage voices
 
 | Analog control | What to listen for |
 | --- | --- |
-| Drive | Push the oscillators into soft saturation before the resonant filters. Try it on Ladder Bass. |
-| Drift | Vary the tuning of each oscillator slowly and independently. At zero, the patch still keeps its fixed detuning and vibrato. |
+| Drive | Push the signal into soft saturation before the resonant filters. Try it on Minimoog Bass. |
+| Drift | Vary oscillator tuning or the speed of the simulated tape. At zero, the patch still keeps its fixed detuning and vibrato. |
 | Motion | Deepen the slow filter sweeps over the sequencer's repeated notes. Each note still opens the filter with its own velocity. |
-| Ensemble | Blend a stereo chorus into Analog pads. Try String Choir with the part soloed, then bring the sequence back in. |
+| Ensemble | Blend a stereo chorus into the pads. Try Solina Strings with the part soloed, then bring the sequence back in. |
 
 The four sliders affect held notes and are saved with the song. **Reset sliders** keeps the current bank and track assignments.
 
@@ -121,7 +137,7 @@ Line up every WAV at the start of bar one. Audio includes a three-second effects
 
 ## Extend the instrument
 
-The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings, sections and sorted per-track notes. Treat these as read-only. Note positions and durations are in quarter-note beats. [form.ts](src/music/form.ts) plans sections in zero-based bars with an exclusive end. Playback, the piano roll and exporters read the same score. Both synth banks follow the beat-based filter ramps in [contour.ts](src/audio/contour.ts).
+The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings, sections and sorted per-track notes. Treat these as read-only. Note positions and durations are in quarter-note beats. [form.ts](src/music/form.ts) plans sections in zero-based bars with an exclusive end. Playback, the piano roll and exporters read the same score. All three synth banks follow the beat-based filter ramps in [contour.ts](src/audio/contour.ts).
 
 | Area | Files and responsibilities |
 | --- | --- |
@@ -131,7 +147,9 @@ The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings, se
 | State | [src/hooks](src/hooks) manages the transport, project snapshots, history and browser library. |
 | Interface | [src/components](src/components) contains the deck, procedural artwork, generator, track controls, score and export dialogs. Reusable shadcn components live in `ui/`. |
 
-To add a synth patch, append its parameters to the track in [analogPatches.ts](src/audio/analogPatches.ts) and add a matching name and MIDI program in [music/voices.ts](src/music/voices.ts). Keep the indexes stable for saved songs. The first five pitched slots belong to the Original bank in [patches.ts](src/audio/patches.ts). [oscillator.ts](src/audio/oscillator.ts) handles oscillator phase, pulse width and pitch. [analog.ts](src/audio/analog.ts) handles glide, saturation, filters and amplitude. The pad channel shares one [ensemble](src/audio/ensemble.ts) across notes.
+Keep per-track patch indexes and Auto ranges stable for saved songs. Slots 0–4 are Original in [patches.ts](src/audio/patches.ts), 5–9 are Analog in [analogPatches.ts](src/audio/analogPatches.ts), and Vintage starts at 10 in [vintagePatches.ts](src/audio/vintagePatches.ts). Match every patch with a name and MIDI program in [music/voices.ts](src/music/voices.ts).
+
+[oscillator.ts](src/audio/oscillator.ts) handles oscillator phase, pulse width, hard sync and pitch. [mellotron.ts](src/audio/mellotron.ts) builds a harmonic spectrum per key and adds tape motion and filtered noise. [analog.ts](src/audio/analog.ts) handles glide, saturation, filters and amplitude. The pad channel shares one [ensemble](src/audio/ensemble.ts) across notes.
 
 [music/drums.ts](src/music/drums.ts) defines the drum machines, pad layouts and seeded patterns. [audio/drums.ts](src/audio/drums.ts) maps the parts to each machine and caches synthesized hits per audio context. [Skins](src/audio/skins.ts), [cymbals](src/audio/cymbals.ts) and [hand percussion](src/audio/handPercussion.ts) share a fixed 44.1 kHz synthesis rate. The models approximate the instruments using original waveforms. Tuning and envelope references include the [CR-78 service notes](https://analogpolyphonic.com/public/files/roland-cr-78-service-notes.pdf#page=15), [TR-808 service notes](https://www.florian-anwander.de/roland_tr808/roland_TR-808_service-manual.pdf), [TR-909 service notes](https://notebook.zoeblade.com/Downloads/Documentation/Roland/TR-909_service_notes.pdf) and [TR-606 cymbal analysis](https://www.baratatronix.com/blog/606-cymbal-and-hi-hat-synthesis).
 

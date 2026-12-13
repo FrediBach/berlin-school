@@ -10,7 +10,7 @@ import { grooveIndex } from './sequence'
 import { resolveStyle, styles } from './styles'
 import { scales, trackIds, type Settings } from './types'
 import { freshSeed, newMelody, newTrack, withSongSeed } from './variation'
-import { defaultSynth, isAnalog, resolveVoice, voices } from './voices'
+import { defaultSynth, isAnalog, resolveVoice, vintageStart, voices } from './voices'
 
 function palette(settings: Settings) {
   return trackIds.map(id => resolveVoice(settings, id))
@@ -80,6 +80,7 @@ it('retains previous library sounds and switches banks independently of the scor
   const settings = defaultSettings()
   const saved: Settings = { ...settings, version: 3, synth: undefined }
   const original: Settings = { ...settings, synth: { ...defaultSynth, bank: 'Original' } }
+  expect(palette(settings)).toEqual([8, 5, 5, 7, 8, 3])
   expect(palette(saved)).toEqual([3, 0, 0, 2, 3, 1])
   expect(palette({ ...original, version: 3 })).toEqual(palette(saved))
   expect(palette(original)).toEqual([3, 0, 0, 2, 3, 3])
@@ -91,6 +92,32 @@ it('retains previous library sounds and switches banks independently of the scor
   expect(resolveVoice(settings, 'drums')).toBe(resolveVoice(original, 'drums'))
   expect(withSongSeed(saved, 123).synth?.bank).toBe('Analog')
   expect(withSongSeed(original, 123).synth?.bank).toBe('Original')
+})
+
+it('rotates only through Vintage voices, preserving the arrangement, drum kit and MIDI programs', () => {
+  const settings = defaultSettings()
+  const vintage: Settings = { ...settings, synth: { ...defaultSynth, bank: 'Vintage' } }
+  const song = compose(vintage)
+  expect(song.notes).toEqual(compose(settings).notes)
+  expect(palette(vintage)).toEqual([12, 10, 10, 12, 11, 3])
+  const shuffled = { ...vintage, soundSeed: freshSeed(vintage, 'voices', settings.seed) }
+  const midi = parseMidi(encodeMidi(song))
+  for (const [i, id] of trackIds.entries()) {
+    if (id === 'drums') continue
+    const index = resolveVoice(vintage, id)
+    expect(isAnalog(id, index)).toBe(true)
+    const program = midi.tracks[i + 1].find(event => event.type === 'programChange')
+    expect(program?.programNumber).toBe(voices[id][index].program)
+    const next = resolveVoice(shuffled, id)
+    expect(next).not.toBe(index)
+    expect(next).toBeGreaterThanOrEqual(vintageStart)
+    expect(next).toBeLessThan(voices[id].length)
+    const track = newTrack(song, id, 49)
+    const rotated = resolveVoice({ ...vintage, tracks: { ...settings.tracks, [id]: track } }, id)
+    expect(rotated).not.toBe(index)
+    expect(rotated).toBeGreaterThanOrEqual(vintageStart)
+    expect(rotated).toBeLessThan(voices[id].length)
+  }
 })
 
 it('changes the lead phrasing, sequencer clocks and automatic voices between consecutive songs', () => {

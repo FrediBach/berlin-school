@@ -8,8 +8,10 @@ import { Player } from './player'
 import { MidiPlayback } from './midi'
 import { createRack } from './rack'
 import { schedule } from './schedule'
+import { voice } from './voices'
 
 vi.mock('./schedule', () => ({ schedule: vi.fn() }))
+vi.mock('./voices', () => ({ voice: vi.fn(), noiseBuffer: vi.fn(() => ({})) }))
 vi.mock('./rack', () => ({
   createRack: vi.fn((context: AudioContext) => ({
     output: { context, gain: { value: 1 }, connect() {} },
@@ -232,6 +234,32 @@ it('previews a tempo-gated 606 hat independently and follows master mute during 
   player.dispose()
 })
 
+it('previews the current patch in key, fading the previous audition without starting playback', async () => {
+  const fade = vi.fn()
+  vi.stubGlobal('AudioContext', class extends Clock {
+    createGain() {
+      return { context: this, connect() {}, disconnect() {}, gain: { value: 0, setTargetAtTime: fade } }
+    }
+  })
+  const player = new Player()
+  const settings = defaultSettings()
+  settings.synth = { ...defaultSynth, bank: 'Vintage', drift: 31 }
+  settings.tracks.pads.octave = 1
+  await player.previewVoice('pads', settings)
+  const notes = vi.mocked(voice).mock.calls
+  expect(notes.map(call => call[3].midi)).toEqual([62, 69])
+  expect(notes[0][6]).toBe(12)
+  expect(notes[0][7]?.settings).toBe(settings.synth)
+  vi.advanceTimersByTime(200)
+  settings.tracks.lead.voice = 10
+  await player.previewVoice('lead', settings)
+  expect(notes[2][6]).toBe(10)
+  expect(fade).toHaveBeenCalledWith(0, .2, expect.any(Number))
+  expect(player.isPlaying()).toBe(false)
+  expect(schedule).not.toHaveBeenCalled()
+  player.dispose()
+})
+
 it('coalesces rapid scrubbing and cancels pending playback on stop', async () => {
   const player = new Player()
   await player.play(song, 0)
@@ -300,6 +328,9 @@ it('edits analog controls on held notes and changes banks without restarting pin
   expect(update).toHaveBeenCalledWith(expect.objectContaining({ synth }))
   expect(schedule).not.toHaveBeenCalled()
   player.setSong(compose({ ...settings, synth: { ...synth, bank: 'Original' } }))
+  expect(vi.mocked(schedule).mock.calls.map(call => call[5]?.stem)).toEqual(['pulse', 'counter', 'pads', 'lead'])
+  vi.mocked(schedule).mockClear()
+  player.setSong(compose({ ...settings, synth: { ...synth, bank: 'Vintage' } }))
   expect(vi.mocked(schedule).mock.calls.map(call => call[5]?.stem)).toEqual(['pulse', 'counter', 'pads', 'lead'])
   expect(createRack).toHaveBeenCalledOnce()
   expect(player.getBeat()).toBeCloseTo(4.4)
