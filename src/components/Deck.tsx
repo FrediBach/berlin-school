@@ -7,6 +7,7 @@ import { Slider } from './ui/slider'
 import { Hint, Choice } from './Controls'
 import { SignalLandscape } from './SignalLandscape'
 import { MasterBus } from './MasterBus'
+import { MixSettings } from './MixSettings'
 import { nameFor, type EditSettings, type Project } from '@/hooks/useProject'
 import { scales } from '@/music/types'
 import { clamp, roots, time } from '@/lib/utils'
@@ -174,6 +175,7 @@ export function Deck(props: Props) {
             <Button variant="ghost" className="mix" aria-label="Mix mode" aria-pressed={mix}
               onClick={() => setMix(!mix)}><InfinityIcon className="size-5" /> Mix</Button>
           </Hint>
+          <MixSettings mixPlan={transport.mixPlan} configureMix={transport.configureMix} settings={settings} />
         </div>
         <SettingsBar settings={settings} update={update} />
         <div className="master">

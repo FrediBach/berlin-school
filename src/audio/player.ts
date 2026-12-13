@@ -50,10 +50,11 @@ function meters(output: AudioNode) {
 
 interface Mix {
   prepare: (settings: Settings, seed?: number) => Song
-  advance: (song: Song, beat: number) => void
+  advance: (song: Song, beat: number, previous: Settings) => void
 }
 
 interface Incoming {
+  mix: Mix
   song: Song
   rack: Rack
   zero: number
@@ -176,14 +177,16 @@ export class Player {
       this.begin(song, beat % song.totalBeats)
       return
     }
+    const incomingTempo = this.next?.song.settings.bpm
     if (this.next && this.mix) {
       const next = this.next
-      const edited = this.mix.prepare(b, next.song.settings.seed)
+      // Keep the prepared progression through edits made during a crossfade.
+      const edited = next.mix.prepare(b, next.song.settings.seed)
       const changed = updateRack(next.rack, next.song.settings, edited.settings)
       next.song = edited
       for (const id of changed) this.queueIncoming(next.cursor, true, id)
     }
-    if (a.bpm !== b.bpm || a.variation !== b.variation) {
+    if (a.bpm !== b.bpm || a.variation !== b.variation || incomingTempo !== this.next?.song.settings.bpm) {
       this.zero += beat * (60 / a.bpm - 60 / b.bpm)
       if (a.bpm !== b.bpm && this.next) this.planFade(song, this.rack, this.next)
       window.clearTimeout(this.transition)
@@ -283,7 +286,7 @@ export class Player {
     const second = createRack(context, incoming.settings)
     second.output.gain.value = 0
     if (this.meters) second.output.connect(this.meters.splitter)
-    this.next = { song: incoming, rack: second, zero: 0, cursor: 0 }
+    this.next = { mix, song: incoming, rack: second, zero: 0, cursor: 0 }
     this.planFade(song, rack, this.next)
   }
 
@@ -302,7 +305,10 @@ export class Player {
       // queue, but both output ramps use the same audio clock and end time.
       const until = head + ahead - fadeBeat(song)
       if (!this.next && until >= -4) this.prepareMix(song, rack, context, this.mix)
-      if (this.next) this.queueIncoming(until, resumeHeld)
+      if (this.next) {
+        // Both queues cover the same time window, even at different tempos.
+        this.queueIncoming(until * this.next.song.settings.bpm / song.settings.bpm, resumeHeld)
+      }
     }
     if (head >= length) {
       if (this.mix && this.next) {
@@ -316,7 +322,7 @@ export class Player {
         this.zero = next.zero
         this.cursor = next.cursor
         this.position = 0
-        this.mix.advance(next.song, this.getBeat())
+        next.mix.advance(next.song, this.getBeat(), song.settings)
         return
       }
       if (!this.loop) {

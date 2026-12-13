@@ -19,7 +19,11 @@ During playback, the gold ring shows the stereo mix from bass at the bottom to t
 
 ## Play a continuous mix
 
-Turn on **Mix** beside Loop, then press **Play**. You can also turn Mix on during playback. Berlin School App generates the next song ahead of time using the same settings as **Generate**. The songs overlap for the last two bars, or one bar for eight-bar songs. **Fading in** shows the incoming title.
+Turn on **Mix** beside Loop, then press **Play**. You can also turn Mix on during playback. Berlin School App generates the next song ahead of time. The songs overlap for the last two bars, or one bar for eight-bar songs. **Fading in** shows the incoming title.
+
+Open the **settings icon beside Mix** to choose a progression. **Steady** keeps your settings, just like **Generate**. **Build** raises tempo, density and brightness over the next 2, 4, 8 or 16 songs and then holds them there. **Wind down** lowers them instead. **Rise and fall** peaks halfway through the selected number of songs, returns to the starting values and repeats. The filled dot on the tempo graph marks the current step.
+
+Each preset moves by up to 12 BPM, 20 density points and 16 brightness points from the starting song. Changing the preset or length affects newly generated songs and leaves an ongoing crossfade alone. Editing tempo, density or brightness starts the progression again from your new values. Stopping resets progress and keeps your selection until you reload.
 
 Click the **heart** beside a title to save that song instantly. During a crossfade the heart still belongs to the main title. Once the title changes, you can save the new song. A filled heart opens **Library**. Only songs you save go into the library.
 

@@ -103,6 +103,25 @@ it('downloads the arrangement through the export dialog and exposes audio format
   expect(button('Download WAV')).toBeTruthy()
 })
 
+it('configures the mix cycle without changing playback or the current song', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Loop song'))
+  await user.click(button('Mix settings'))
+  await user.click(button('Rise and fall'))
+  await user.click(screen.getByRole('combobox', { name: 'Progression length' }))
+  await user.click(await screen.findByRole('option', { name: '8 songs' }))
+  expect(screen.getByRole('img', { name: 'Tempo progression, step 0 of 8, 96 BPM' })).toBeTruthy()
+  await user.keyboard('{Escape}')
+  expect(button('Loop song').getAttribute('aria-pressed')).toBe('true')
+  expect(button('Mix mode').getAttribute('aria-pressed')).toBe('false')
+  expect(button('Tempo').textContent).toContain('96 BPM')
+  await user.click(button('Mix settings'))
+  expect(button('Rise and fall').getAttribute('aria-pressed')).toBe('true')
+  await user.click(button('Steady'))
+  expect(screen.queryByRole('combobox', { name: 'Progression length' })).toBeNull()
+})
+
 it('operates the audio transport and keyboard controls', async () => {
   const user = userEvent.setup()
   let running = false

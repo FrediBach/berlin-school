@@ -280,3 +280,23 @@ it('edits analog controls on held notes and changes banks without restarting pin
   expect(player.getBeat()).toBeCloseTo(4.4)
   player.dispose()
 })
+
+it.each([108, 132])('schedules the incoming %i BPM song through the same audio deadline as the outgoing song', async bpm => {
+  const player = new Player()
+  const mode = mix()
+  mode.prepare.mockImplementation(current => compose({ ...current, seed: current.seed + 1, bpm }))
+  player.setMix(mode)
+  await player.play(song, 28)
+  const [outgoing, incoming] = vi.mocked(createRack).mock.results.map(r => r.value)
+  const deadline = (rack: unknown) => {
+    const [, score, zero, , until] = vi.mocked(schedule).mock.calls.findLast(call => call[0] === rack)!
+    return zero + until * 60 / score.settings.bpm
+  }
+  vi.advanceTimersByTime(1000)
+  expect(deadline(incoming)).toBeCloseTo(deadline(outgoing), 6)
+  vi.advanceTimersByTime(1100)
+  expect(player.getBeat()).toBeCloseTo(2.075 * bpm / 60)
+  const windows = vi.mocked(schedule).mock.calls.filter(call => call[0] === incoming)
+  for (let i = 1; i < windows.length; i++) expect(windows[i][3]).toBeCloseTo(windows[i - 1][4], 6)
+  player.dispose()
+})

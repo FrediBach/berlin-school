@@ -62,7 +62,7 @@
 .fader [data-slot=slider-thumb] { background: #e9d3b1; }
 .fader:hover [data-slot=slider-thumb] { background: var(--color-accent-foreground); }
 [data-slot=popover-content], [data-slot=dialog-content] { max-height: calc(100dvh - 30px); overflow: auto; }
-:is(.synth-editor, .track-editor, .bus-editor)[data-slot=popover-content] { max-height: min(calc(100dvh - 30px), var(--radix-popover-content-available-height)); }
+:is(.synth-editor, .track-editor, .bus-editor, .mix-editor)[data-slot=popover-content] { max-height: min(calc(100dvh - 30px), var(--radix-popover-content-available-height)); }
 [data-slot=select-content] { max-height: min(340px, var(--radix-select-content-available-height)); }
 [data-slot=dialog-overlay] { backdrop-filter: blur(4px); background: #090805ba; }
 [data-slot=dialog-content], [data-slot=popover-content], [data-slot=select-content] {
@@ -146,7 +146,7 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .section-heading { height: 32px; }
 
 /* Album display and transport */
-.deck { display: flex; flex-direction: column; }
+.deck { display: flex; flex-direction: column; container-type: inline-size; }
 .display {
   flex: 1;
   position: relative;
@@ -202,6 +202,7 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 }
 .player-buttons [aria-pressed=false] { color: var(--soft); }
 .player-buttons [aria-pressed=true] { color: var(--primary); background: #e7c28518; }
+.player-buttons [aria-expanded=true] { color: var(--primary); background: var(--color-accent); }
 .song-settings { justify-content: space-evenly; flex: 1; border-inline: 1px solid var(--rule); height: 25px; padding-inline: 5px; }
 .song-settings button {
   min-height: 35px;
@@ -226,7 +227,7 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .master button[aria-expanded=true] { background: var(--color-accent); }
 .master svg { width: 19px; height: 19px; }
 .master [data-slot=button] svg { width: 16px; height: 16px; }
-.bus-editor h2 { font-size: 16px; }
+.bus-editor h2, .mix-editor h2 { font-size: 16px; }
 .bus-editor [aria-pressed] { width: 57px; }
 .bus-editor [aria-pressed=true] { color: var(--primary); border-color: #9b7b53; background: #e7c28512; }
 .bus-scale { height: 4px; margin-top: 6px; background: var(--color-muted); }
@@ -396,9 +397,6 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
 .format[aria-pressed=true] svg { color: var(--primary); }
 .format small { font-size: 12px; color: var(--soft); font-weight: 400; }
 
-@media (max-width: 390px), (591px <= width < 740px), (961px <= width < 1280px) {
-  .player-buttons .mix svg { display: none; }
-}
 @media (max-width: 1199px) {
   .shell { width: 94%; }
   .topbar { display: grid; grid-template-columns: 1fr auto auto auto; row-gap: 4px; align-content: center; }
@@ -518,17 +516,36 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .ruler { font-size: 10px; }
   footer { height: 40px; }
 }
+@media (min-width: 591px) {
+  @container (width < 740px) {
+    .player-buttons .mix svg { display: none; }
+    .player-buttons { gap: 0; }
+    .transport { gap: 7px; padding-inline: 15px; }
+    .song-settings { padding: 0; }
+    .song-settings button { font-size: 12px; gap: 3px; padding-inline: 4px; }
+  }
+  @container (width < 600px) {
+    .transport { gap: 4px; padding-inline: 10px; }
+    .master { min-width: 94px; }
+    .song-settings button { padding-inline: 2px; }
+  }
+}
+@media (max-width: 420px) {
+  .player-buttons .mix svg { display: none; }
+  .player-buttons { gap: 1px; }
+  .player-buttons .mix { padding-inline: 4px; }
+}
 @media (max-width: 390px) {
   .bar-count { display: none; }
   .brand { font-size: 3.6vw; letter-spacing: .04em; }
   .brand img { width: 23px; }
   .topbar .export svg { display: none; }
   .song-title { gap: 0; }
-  .player-buttons { gap: 1px; }
-  .player-buttons .mix { padding-inline: 4px; }
   .song-settings button { font-size: 11px; gap: 2px; }
 }
 @media (max-width: 355px) {
+  .transport { padding-inline: 10px; gap: 5px; }
+  .master { min-width: 90px; gap: 4px; }
   .brand img { display: none; }
   .topbar { column-gap: 4px; }
 }

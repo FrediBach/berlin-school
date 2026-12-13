@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Player } from '@/audio'
 import { clamp } from '@/lib/utils'
-import type { Song } from '@/music/types'
+import { currentPlan, defaultMix, nextMixStep, type MixPlan } from '@/music/mix'
+import type { Settings, Song } from '@/music/types'
 import { nameFor, type useProject } from './useProject'
 
 type Session = Pick<ReturnType<typeof useProject>, 'song' | 'prepareNext' | 'advance'>
@@ -13,15 +14,31 @@ export function useTransport({ song, prepareNext, advance }: Session) {
   const [mode, setMode] = useState<'once' | 'loop' | 'mix'>('once')
   const loop = mode === 'loop'
   const mix = mode === 'mix'
-  const setLoop = (enabled: boolean) => setMode(enabled ? 'loop' : 'once')
-  const setMix = (enabled: boolean) => setMode(enabled ? 'mix' : 'once')
+  const [plan, setPlan] = useState(defaultMix)
+  const mixPlan = useMemo(() => currentPlan(plan, song.settings), [plan, song.settings])
+  const configureMix = useCallback(({ preset, songs }: Pick<MixPlan, 'preset' | 'songs'>) => {
+    setPlan({ preset, songs, step: 0 })
+  }, [])
+  function setLoop(enabled: boolean) {
+    if (mix) configureMix(plan)
+    setMode(enabled ? 'loop' : 'once')
+  }
+  function setMix(enabled: boolean) {
+    if (!enabled) configureMix(plan)
+    setMode(enabled ? 'mix' : 'once')
+  }
   const mixing = useMemo(() => mix ? {
-    prepare: prepareNext,
-    advance(next: Song, position: number) {
+    prepare(current: Settings, seed?: number) {
+      return prepareNext(nextMixStep(plan, current).settings, seed)
+    },
+    advance(next: Song, position: number, previous: Settings) {
+      // Only count completed handoffs. A new selection during the fade
+      // starts from the incoming song, once it becomes the main song.
+      setPlan(active => active === plan ? nextMixStep(plan, previous).plan : active)
       advance(next)
       setBeat(position)
     },
-  } : undefined, [advance, mix, prepareNext])
+  } : undefined, [advance, mix, plan, prepareNext])
   const [error, setError] = useState('')
   const levels = useRef<[number, number]>([0, 0])
 
@@ -101,7 +118,8 @@ export function useTransport({ song, prepareNext, advance }: Session) {
   const masterLevels = playing ? player.current?.getMasterLevels() : undefined
   const next = playing && mix ? player.current?.getIncoming() : undefined
   const incoming = next && nameFor(next.settings.seed)
-  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, mix, setMix, incoming, error, levels, masterLevels, readSpectrum }
+  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, mix, setMix, incoming, error, levels, masterLevels,
+    readSpectrum, mixPlan, configureMix }
 }
 
 export type Transport = ReturnType<typeof useTransport>
