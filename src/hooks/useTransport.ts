@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Player } from '@/audio'
 import { clamp } from '@/lib/utils'
 import { currentPlan, defaultMix, nextMixStep, type MixPlan } from '@/music/mix'
+import type { Machine } from '@/music/drums'
 import type { Settings, Song } from '@/music/types'
 import { nameFor, type useProject } from './useProject'
 import { useMidi } from './useMidi'
@@ -97,6 +98,16 @@ export function useTransport({ song, prepareNext, advance }: Session) {
     player.current?.readSpectrum(bands)
   }, [])
 
+  const previewDrum = useCallback(async (machine: Machine, note: number) => {
+    setError('')
+    try {
+      const engine = player.current ??= new Player()
+      await engine.previewDrum(machine, note, song.settings.master, song.settings.bpm)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not preview this drum.')
+    }
+  }, [song.settings.master, song.settings.bpm])
+
   function pause() {
     const engine = player.current
     if (engine) {
@@ -131,7 +142,7 @@ export function useTransport({ song, prepareNext, advance }: Session) {
   const next = playing && mix ? player.current?.getIncoming() : undefined
   const incoming = next && nameFor(next.settings.seed)
   return { playing, beat, seek, toggle, pause, stop, loop, setLoop, mix, setMix, incoming, error, levels, masterLevels,
-    readSpectrum, mixPlan, configureMix, midi }
+    readSpectrum, mixPlan, configureMix, midi, previewDrum }
 }
 
 export type Transport = ReturnType<typeof useTransport>

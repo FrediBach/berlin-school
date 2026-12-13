@@ -14,7 +14,7 @@ function track(volume: number, pan: number, steps: number): TrackSettings {
 
 export function defaultSettings(): Settings {
   return {
-    version: 3,
+    version: 4,
     synth: { ...defaultSynth },
     masterBus: { ...defaultMasterBus },
     leadStyle: 'Auto',

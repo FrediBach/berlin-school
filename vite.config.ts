@@ -6,4 +6,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: {
+    rolldownOptions: {
+      // Cache the instrument models separately without delaying the first note.
+      output: { codeSplitting: { groups: [{ name: 'instruments', test: /\/src\/audio\/voices\.ts$/ }] } },
+    },
+  },
 })

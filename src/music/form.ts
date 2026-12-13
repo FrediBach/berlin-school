@@ -17,7 +17,7 @@ const paths: Section['name'][][] = [
 ]
 
 export function arrange({ version, seed, bars }: Settings): Section[] | undefined {
-  if (version !== 3) return
+  if (version < 3) return
   const random = stream(seed, 30)
   const path = paths[Math.floor(random() * paths.length)]
   const sections: Section[] = []

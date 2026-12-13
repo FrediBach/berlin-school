@@ -1,4 +1,5 @@
 import { classicLead, classicSequence } from './classic'
+import { drumPattern } from './drums'
 import { arrange, levels, type Section } from './form'
 import { lead } from './lead'
 import { sequence } from './sequence'
@@ -75,7 +76,7 @@ function pads(settings: Settings, chords: Chord[], energyAt: (bar: number) => nu
   return notes
 }
 
-function percussion(settings: Settings, energyAt: (bar: number) => number) {
+function classicDrums(settings: Settings, energyAt: (bar: number) => number) {
   const notes: Note[] = []
   const random = stream(patternSeed(settings, 'drums'), 5)
   const pattern = Array.from({ length: settings.tracks.drums.steps }, (_, i) => ({
@@ -114,7 +115,7 @@ export function composeTrack(settings: Settings, id: TrackId, { chords, sections
     const level = dynamics ? dynamics[bar][id] : legacy[id][Math.floor(bar * 8 / settings.bars)]
     return level * (0.2 + settings.density * 0.013) * settings.tracks[id].activity / 50
   }
-  if (id === 'drums') return percussion(settings, energy)
+  if (id === 'drums') return settings.version >= 4 ? drumPattern(settings, energy) : classicDrums(settings, energy)
   if (id === 'pads') return pads(settings, chords, energy, sections)
   if (id === 'lead') {
     const melody = settings.version === 1 && settings.leadStyle === 'Auto' ? classicLead : lead

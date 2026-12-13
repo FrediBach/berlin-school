@@ -259,6 +259,39 @@ it('switches automatic synth voices while keeping a pinned Analog voice and the 
   expect(button('Edit Drums').textContent).toBe(kit)
 })
 
+it('auditions the drum machines without starting playback and remembers a pinned kit', async () => {
+  const user = userEvent.setup()
+  const preview = vi.spyOn(Player.prototype, 'previewDrum').mockResolvedValue()
+  render(<App />)
+  await user.click(button('Drums settings'))
+  const choose = async (name: string) => {
+    await user.click(screen.getByRole('combobox', { name: 'Drums voice' }))
+    await user.click(await screen.findByRole('option', { name }))
+  }
+  expect(screen.getByRole('combobox', { name: 'Drums voice' }).textContent).toBe('Auto · CR-78')
+  await user.click(button('Preview Güiro'))
+  expect(preview).toHaveBeenCalledWith('CR-78', 73, 80, 96)
+  expect(button('Undo').hasAttribute('disabled')).toBe(true)
+  await choose('TR-808')
+  await user.click(button('Preview Cowbell'))
+  expect(preview).toHaveBeenLastCalledWith('TR-808', 56, 80, 96)
+  await choose('TR-909')
+  await user.click(button('Preview Ride'))
+  expect(preview).toHaveBeenLastCalledWith('TR-909', 51, 80, 96)
+  await choose('TR-606')
+  expect(screen.queryByRole('button', { name: 'Preview Ride' })).toBeNull()
+  await user.click(button('Preview Open hat'))
+  expect(preview).toHaveBeenLastCalledWith('TR-606', 46, 80, 96)
+  await user.keyboard('{Escape}')
+  expect(button('Play')).toBeTruthy()
+  await user.click(button('Save to library'))
+  await user.click(button('Generate'))
+  expect(button('Edit Drums').textContent).toContain('TR-606')
+  await user.click(button('Library'))
+  await user.click(within(screen.getByRole('dialog')).getByText('Nachtfahrt'))
+  expect(button('Edit Drums').textContent).toContain('TR-606')
+})
+
 it('requests MIDI only on selection, tracks ports and saves the chosen channel across songs', async () => {
   const user = userEvent.setup()
   const port = { id: 'studio', name: 'Studio bus', state: 'connected' }

@@ -70,7 +70,7 @@ export function voice(
   bus: AudioNode, noise: AudioBuffer, id: TrackId, note: Note, at: number, gate: number,
   index: number, articulation?: Articulation,
 ) {
-  if (id === 'drums') return percussion(bus, noise, note, at, kits[index])
+  if (id === 'drums') return percussion(bus, noise, note, at, kits[index], articulation?.seconds)
   const ctx = bus.context
   const patch = patches[id][index]
   if ('vcos' in patch) return analogVoice(bus, id, note, at, gate, patch, articulation)

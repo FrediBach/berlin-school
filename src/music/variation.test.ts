@@ -3,6 +3,7 @@ import { parseMidi } from 'midi-file'
 import { encodeMidi } from '../export/midi'
 import { compose } from './compose'
 import { defaultSettings } from './defaults'
+import { padNames } from './drums'
 import { harmony, scaleIntervals } from './harmony'
 import { stream } from './random'
 import { grooveIndex } from './sequence'
@@ -46,7 +47,7 @@ it.each(scales)('follows the original %s chords after regenerating every part se
     const track = newTrack(song, id, 42)
     song = compose({ ...settings, tracks: { ...song.settings.tracks, [id]: track } })
     const invalid = song.notes[id].find(({ midi, beat, duration }) => {
-      if (id === 'drums') return ![36, 38, 42, 46].includes(midi)
+      if (id === 'drums') return !padNames[midi]
       if (!scaleIntervals(scale).includes((midi - settings.root) % 12)) return true
       const chord = chords[Math.floor(beat / 4)]
       const interval = (midi - chord.bass) % 12
@@ -77,10 +78,11 @@ it('respects pinned voices, phrasing and mix settings, including a silent track'
 
 it('retains previous library sounds and switches banks independently of the score and kit', () => {
   const settings = defaultSettings()
-  const saved = { ...settings, synth: undefined }
+  const saved: Settings = { ...settings, version: 3, synth: undefined }
   const original: Settings = { ...settings, synth: { ...defaultSynth, bank: 'Original' } }
   expect(palette(saved)).toEqual([3, 0, 0, 2, 3, 1])
-  expect(palette(original)).toEqual(palette(saved))
+  expect(palette({ ...original, version: 3 })).toEqual(palette(saved))
+  expect(palette(original)).toEqual([3, 0, 0, 2, 3, 3])
   expect(compose(settings).notes).toEqual(compose(original).notes)
   for (const id of trackIds) {
     expect(isAnalog(id, resolveVoice(settings, id))).toBe(id !== 'drums')

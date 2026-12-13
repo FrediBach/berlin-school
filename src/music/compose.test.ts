@@ -38,10 +38,13 @@ describe('compose', () => {
   it.each([
     [1, '78c214a6bf77888952678c2bdd24a18cacff021f0481b64fc9f4705de6648631'],
     [2, '739a0053c22f453f34bdded5f1e10dbf6f7578bf3307645d2c3591343fc1b972'],
+    [3, '5747248181a45a0c81b64e219a36dc52a42992f6aa03bedf4bc7412daab9fe72'],
   ] as const)('reconstructs the original version %i Nachtfahrt score', (version, digest) => {
     const song = compose({ ...defaultSettings(), version })
-    expect(song.sections).toBeUndefined()
-    for (const id of trackIds) expect(song.notes[id][0].beat).toBeLessThan(4)
+    if (version < 3) {
+      expect(song.sections).toBeUndefined()
+      for (const id of trackIds) expect(song.notes[id][0].beat).toBeLessThan(4)
+    } else expect(song.sections).toEqual(compose(defaultSettings()).sections)
     expect(createHash('sha256').update(JSON.stringify(song.notes)).digest('hex')).toBe(digest)
   })
 
@@ -64,7 +67,9 @@ describe('compose', () => {
       const song = compose(settings)
       for (const id of trackIds) {
         const notes = song.notes[id]
-        const allowed = id === 'drums' ? [36, 38, 42, 46] : pitchClasses[scale]
+        const allowed = id === 'drums'
+          ? [36, 37, 38, 39, 42, 45, 46, 47, 49, 50, 56, 62, 63, 64, 70, 73, 75]
+          : pitchClasses[scale]
         const ends = new Map<number, number>()
         const invalid = notes.find(({ beat, midi, duration, velocity }, i) => {
           const previousEnd = ends.get(midi) ?? 0

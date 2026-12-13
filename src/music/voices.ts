@@ -1,3 +1,4 @@
+import { machines } from './drums'
 import { stream } from './random'
 import { trackIds, type Settings, type SynthSettings, type TrackId } from './types'
 
@@ -62,13 +63,19 @@ export const voices = {
   ],
   drums: [
     { name: 'Analog', program: 0 }, { name: 'Deep', program: 25 }, { name: 'Machine', program: 24 },
+    ...machines,
   ],
 } as const
 
+export const machineStart = voices.drums.length - machines.length
+
 export function voiceRange(settings: Settings, id: TrackId) {
-  const analog = id !== 'drums' && synthSettings(settings).bank === 'Analog'
+  if (id === 'drums') return settings.version < 4
+    ? { start: 0, count: machineStart }
+    : { start: machineStart, count: machines.length }
+  const analog = synthSettings(settings).bank === 'Analog'
   const start = analog ? analogStart : 0
-  const end = analog || id === 'drums' ? voices[id].length : analogStart
+  const end = analog ? voices[id].length : analogStart
   return { start, count: end - start }
 }
 
@@ -77,7 +84,8 @@ export function resolveVoice(settings: Settings, id: TrackId): number {
   if (voice !== 'Auto') return voice
   const { start, count } = voiceRange(settings, id)
   const classic = start === 0 && settings.version === 1 && settings.soundSeed === null
-  const random = stream(settings.soundSeed ?? settings.seed, 40 + trackIds.indexOf(id))
+  const lane = id === 'drums' && settings.version >= 4 ? 49 : 40 + trackIds.indexOf(id)
+  const random = stream(settings.soundSeed ?? settings.seed, lane)
   const index = classic ? 0 : Math.floor(random() * count)
   return start + (index + voiceOffset) % count
 }

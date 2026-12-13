@@ -340,6 +340,17 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .instrument, .instrument span { min-width: 0; }
 .instrument small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 420; font-size: 11px; color: var(--soft); margin-top: 2px; }
 .track-editor [data-slot=select-trigger] { font-size: 13px; height: 32px; padding-inline: 9px; }
+.drum-editor { width: min(338px, calc(100vw - 24px)); }
+.drum-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.drum-pads button {
+  height: 34px;
+  padding: 0;
+  font-size: clamp(10px, 3vw, 11px);
+  border-bottom: 2px solid #c2996380;
+  touch-action: manipulation;
+}
+.drum-pads button:nth-child(-n+4) { border-bottom-color: #eab66e; }
+.drum-pads button:active { color: var(--color-background); background: var(--primary); }
 .instrument svg { width: 21px; height: 21px; stroke: var(--lane); stroke-width: 1.9; stroke-linejoin: round; fill: none; }
 .instrument:hover, .instrument[aria-expanded=true] { color: var(--lane); }
 .mix-switches { gap: 6px; flex-shrink: 0; }

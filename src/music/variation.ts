@@ -8,7 +8,7 @@ import { defaultSynth, resolveVoice, voiceRange } from './voices'
 
 export function withSongSeed(settings: Settings, seed: number): Settings {
   return {
-    ...settings, seed, version: 3, soundSeed: null,
+    ...settings, seed, version: 4, soundSeed: null,
     synth: settings.synth ?? { ...defaultSynth },
     masterBus: settings.masterBus ?? { ...defaultMasterBus },
   }

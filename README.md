@@ -40,7 +40,7 @@ In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass
 - **Generate** changes the composition and every automatic voice. It keeps your tempo, key, scale, length, mix and manual choices. Click the seed beneath the title to enter a specific number or name the song.
 - Click **G** next to a track’s **M** and **S** to regenerate just that part against the current chord progression and groove. It picks a new pattern and changes the voice or kit if set to Auto. The lead also gets new phrasing when set to Auto. Playback continues in place. **Undo** restores the previous part in one step.
 - **Melody** rewrites just the lead. Leave **Phrasing** on Auto for a different style each time, or select Lyrical, Floating, Syncopated, Cascading, Angular or Echoes in the lead settings. Increase the lead's activity to fill more of the gaps between phrases.
-- **Voices** changes the sound of the same notes. Each pitched track has ten patches across two banks. Drums have three kits. Choose a voice in a track's settings to keep it when generating songs, changing banks or shuffling voices. Choose Auto to include that track again.
+- **Voices** changes the sound of the same notes. Each pitched track has ten patches across two banks. Drums have four drum machines and three original kits. Choose a voice in a track's settings to keep it when generating songs, changing banks or shuffling voices. Choose Auto to include that track again.
 - Change the tempo, root note, scale and length below the landscape. Songs use 4/4, with lengths from 8 to 128 bars and tempos from 60 to 160 BPM.
 - Drag a knob up or down, tap its outer arc, or use the arrow keys. Hold Shift while dragging for fine control. Double-click a knob to restore its default.
 - **Density** adjusts the number of notes within each section. **Variation** controls how much the sequences and lead change, how quickly chords move and how far the synth filters sweep across the arrangement. At zero, the piece still builds and recedes. **Swing** offsets alternating sixteenths. **Brightness**, **Delay** and **Reverb** shape the sound.
@@ -54,6 +54,23 @@ In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass
 | G | Generate a new song (keyboard shortcut) |
 | Ctrl or ⌘ + Z | Undo |
 | Ctrl or ⌘ + Shift + Z | Redo |
+
+## Play the drum machines
+
+Open **Drums → Kit** and tap a pad to hear its dry sound at the current master volume. The pads work with playback stopped and leave the score unchanged. To compare kits in the mix, solo **Drums** and jump to **Summit**. Turn up **Brightness** to hear more of the upper harmonics.
+
+| Kit | What to listen for |
+| --- | --- |
+| CR-78 | Short, rounded kick, high snare, soft hissing hats, metallic cymbal, bongos, low conga, tambourine and güiro. This is the opening kit in *Nachtfahrt*. |
+| TR-808 | Long sub-bass tail, two ringing snare tones, pulsing clap, cowbell and three congas. |
+| TR-909 | Hard beater attack, bending toms, bright clap and a grainy ride and crash. The cymbals use locally synthesized six-bit audio. |
+| TR-606 | Hollow kick, wiry snare, two toms, tight hats and a splashy cymbal. |
+
+The CR-78 hats use filtered noise shaped to match the tone and decay of Bjornmossa’s [closed](https://freesound.org/people/Bjornmossa/sounds/662402/) and [open](https://freesound.org/people/Bjornmossa/sounds/662404/) hi-hat recordings. The app synthesizes both sounds locally.
+
+New songs use these four machines on **Auto**. Accents change the attack, and a closed hat cuts off the ringing open hat. Listen for percussion between backbeats and tom fills at phrase endings. **Variation** changes how often the fills appear. Switching kits preserves the rhythm. Each machine plays the parts using its own instruments, so the CR-78 plays tom fills on bongos and conga. MIDI sends the shared General MIDI notes.
+
+Older library entries retain their drum patterns and Auto choices. **Analog**, **Deep** and **Machine** remain selectable under **Original**. When you pin an original kit on a new arrangement, the TR-808 supplies the extra percussion.
 
 ## Shape the synth sound
 
@@ -114,7 +131,9 @@ The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings, se
 | State | [src/hooks](src/hooks) manages the transport, project snapshots, history and browser library. |
 | Interface | [src/components](src/components) contains the deck, procedural artwork, generator, track controls, score and export dialogs. Reusable shadcn components live in `ui/`. |
 
-To add a patch, append its parameters to the track in [analogPatches.ts](src/audio/analogPatches.ts) or [drums.ts](src/audio/drums.ts) and add a matching name and MIDI program in [music/voices.ts](src/music/voices.ts). Keep the indexes stable for saved songs. The first five pitched slots belong to the Original bank in [patches.ts](src/audio/patches.ts). [oscillator.ts](src/audio/oscillator.ts) handles oscillator phase, pulse width and pitch. [analog.ts](src/audio/analog.ts) handles glide, saturation, filters and amplitude. The pad channel shares one [ensemble](src/audio/ensemble.ts) across notes.
+To add a synth patch, append its parameters to the track in [analogPatches.ts](src/audio/analogPatches.ts) and add a matching name and MIDI program in [music/voices.ts](src/music/voices.ts). Keep the indexes stable for saved songs. The first five pitched slots belong to the Original bank in [patches.ts](src/audio/patches.ts). [oscillator.ts](src/audio/oscillator.ts) handles oscillator phase, pulse width and pitch. [analog.ts](src/audio/analog.ts) handles glide, saturation, filters and amplitude. The pad channel shares one [ensemble](src/audio/ensemble.ts) across notes.
+
+[music/drums.ts](src/music/drums.ts) defines the drum machines, pad layouts and seeded patterns. [audio/drums.ts](src/audio/drums.ts) maps the parts to each machine and caches synthesized hits per audio context. [Skins](src/audio/skins.ts), [cymbals](src/audio/cymbals.ts) and [hand percussion](src/audio/handPercussion.ts) share a fixed 44.1 kHz synthesis rate. The models approximate the instruments using original waveforms. Tuning and envelope references include the [CR-78 service notes](https://analogpolyphonic.com/public/files/roland-cr-78-service-notes.pdf#page=15), [TR-808 service notes](https://www.florian-anwander.de/roland_tr808/roland_TR-808_service-manual.pdf), [TR-909 service notes](https://notebook.zoeblade.com/Downloads/Documentation/Roland/TR-909_service_notes.pdf) and [TR-606 cymbal analysis](https://www.baratatronix.com/blog/606-cymbal-and-hi-hat-synthesis).
 
 Melody styles live in [styles.ts](src/music/styles.ts) with rhythms and contours in [lead.ts](src/music/lead.ts). The five sequencer clock and accent patterns live in [sequence.ts](src/music/sequence.ts).
 

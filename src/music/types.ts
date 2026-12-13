@@ -47,7 +47,7 @@ export interface MasterBusSettings {
 export interface Settings {
   synth?: SynthSettings // Older snapshots use the original voices.
   masterBus?: MasterBusSettings // Older mixes bypass both stages.
-  version: 1 | 2 | 3
+  version: 1 | 2 | 3 | 4
   leadStyle: 'Auto' | Style
   soundSeed: number | null // null follows the song seed
   seed: number // positive integer

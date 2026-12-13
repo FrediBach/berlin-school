@@ -1,5 +1,7 @@
+import type { Machine } from '../music/drums'
 import { trackIds, type Settings, type Song, type TrackId } from '../music/types'
 import { resolveVoice } from '../music/voices'
+import { hit } from './drums'
 import { prepareMaster } from './master'
 import { midiAudible, MidiPlayback } from './midi'
 import { createRack, type Rack } from './rack'
@@ -66,6 +68,10 @@ function fadeBeat(song: Song) {
   return song.totalBeats - (song.settings.bars === 8 ? 4 : 8)
 }
 
+function previewLevel(master: number) {
+  return .55 * (master / 100) ** 1.5
+}
+
 function retire(rack: Rack) {
   rack.fade(rack.output.context.currentTime, 0.02)
   window.setTimeout(rack.disconnect, 60)
@@ -89,6 +95,7 @@ function updateRack(rack: Rack, a: Settings, b: Settings, midi: MidiPlayback) {
 export class Player {
   private midi = new MidiPlayback()
   private context?: AudioContext
+  private preview?: GainNode
   private song?: Song
   private rack?: Rack
   private meters?: ReturnType<typeof meters>
@@ -104,6 +111,20 @@ export class Player {
   private interval?: number
   private transition?: number
   private lastSeek = -Infinity
+
+  // A separate, dry audition path keeps live pad presses from choking
+  // sequenced notes or interrupting a paused song.
+  async previewDrum(machine: Machine, midi: number, master: number, bpm: number) {
+    const ctx = this.context ??= new AudioContext()
+    if (!this.preview) {
+      this.preview = ctx.createGain()
+      this.preview.gain.value = previewLevel(master)
+      this.preview.connect(ctx.destination)
+    }
+    await ctx.resume()
+    if (this.context !== ctx) return
+    hit(this.preview, machine, midi, .8, ctx.currentTime, 60 / bpm)
+  }
 
   async play(song: Song, beat: number) {
     this.pause()
@@ -183,6 +204,9 @@ export class Player {
 
   setSong(song: Song) {
     const old = this.song
+    if (this.preview && old?.settings.master !== song.settings.master) {
+      this.preview.gain.setTargetAtTime(previewLevel(song.settings.master), this.preview.context.currentTime, .006)
+    }
     // The project has caught up with the audio handoff. Keep its live voices.
     if (old?.settings === song.settings) return
     if (old?.settings.seed !== song.settings.seed) this.nextSeed = undefined
@@ -252,6 +276,8 @@ export class Player {
 
   dispose() {
     this.pause()
+    this.preview?.disconnect()
+    this.preview = undefined
     void this.context?.close()
     this.context = undefined
   }

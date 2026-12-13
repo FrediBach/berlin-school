@@ -208,6 +208,30 @@ it('honors a stop during asynchronous audio startup', async () => {
   player.dispose()
 })
 
+it('previews a tempo-gated 606 hat independently and follows master mute during the tail', async () => {
+  const start = vi.fn()
+  const ramp = vi.fn()
+  vi.stubGlobal('AudioContext', class extends Clock {
+    createGain() {
+      return { context: this, connect() {}, disconnect() {}, gain: { value: 0, setTargetAtTime: ramp } }
+    }
+    createBuffer(_: number, length: number, rate: number) {
+      return { duration: length / rate, getChannelData: () => new Float32Array(length) }
+    }
+    createBufferSource() { return { start, connect: (node: AudioNode) => node } }
+  })
+  const player = new Player()
+  await player.previewDrum('TR-606', 46, 80, 120)
+  expect(start).toHaveBeenCalledExactlyOnceWith(0)
+  expect(ramp).toHaveBeenCalledWith(0, .125, expect.any(Number))
+  expect(player.isPlaying()).toBe(false)
+  expect(schedule).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(90)
+  player.setSong(compose({ ...song.settings, master: 0 }))
+  expect(ramp).toHaveBeenLastCalledWith(0, .09, expect.any(Number))
+  player.dispose()
+})
+
 it('coalesces rapid scrubbing and cancels pending playback on stop', async () => {
   const player = new Player()
   await player.play(song, 0)
