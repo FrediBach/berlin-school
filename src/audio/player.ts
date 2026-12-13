@@ -1,6 +1,7 @@
 import { trackIds, type Settings, type Song, type TrackId } from '../music/types'
 import { resolveVoice } from '../music/voices'
 import { prepareMaster } from './master'
+import { midiAudible, MidiPlayback } from './midi'
 import { createRack, type Rack } from './rack'
 import { schedule } from './schedule'
 
@@ -70,18 +71,23 @@ function retire(rack: Rack) {
   window.setTimeout(rack.disconnect, 60)
 }
 
-function updateRack(rack: Rack, a: Settings, b: Settings) {
-  const changed = trackIds.filter(id =>
-    resolveVoice(a, id) !== resolveVoice(b, id)
-    || a.tracks[id].octave !== b.tracks[id].octave
-    || a.tracks[id].pattern !== b.tracks[id].pattern
-    || (id === 'lead' && a.leadStyle !== b.leadStyle))
+function updateRack(rack: Rack, a: Settings, b: Settings, midi: MidiPlayback) {
+  const changed = trackIds.filter(id => {
+    const before = a.tracks[id]
+    const after = b.tracks[id]
+    if (before.octave !== after.octave || before.pattern !== after.pattern || (id === 'lead' && a.leadStyle !== b.leadStyle)) return true
+    if (!before.midi && !after.midi) return resolveVoice(a, id) !== resolveVoice(b, id)
+    return before.midi?.outputId !== after.midi?.outputId || before.midi?.channel !== after.midi?.channel
+      || midiAudible(a, id) !== midiAudible(b, id)
+  })
+  for (const id of changed) midi.release(rack, id)
   if (changed.length) rack.releaseVoices(b, changed)
   else rack.update(b)
   return changed
 }
 
 export class Player {
+  private midi = new MidiPlayback()
   private context?: AudioContext
   private song?: Song
   private rack?: Rack
@@ -149,6 +155,7 @@ export class Player {
     if (mix) return
     this.nextSeed = undefined
     if (this.next) {
+      this.midi.release(this.next.rack)
       this.rack?.fade(this.next.rack.output.context.currentTime, 0.02, 1)
       retire(this.next.rack)
       this.next = undefined
@@ -157,6 +164,21 @@ export class Player {
 
   getIncoming() {
     if (this.next && this.context && this.context.currentTime >= this.next.zero) return this.next.song
+  }
+
+  setMidiOutputs(outputs: ReadonlyMap<string, MIDIOutput>) {
+    const previous = this.midi.outputs
+    this.midi.outputs = outputs
+    if (!this.running || !this.rack || !this.song) return
+    for (const id of trackIds) {
+      const port = this.song.settings.tracks[id].midi?.outputId
+      if (!port || previous.get(port) === outputs.get(port)) continue
+      this.midi.release(undefined, id)
+      if (outputs.has(port)) {
+        this.tick(true, id)
+        if (this.next) this.queueIncoming(this.next.cursor, true, id)
+      }
+    }
   }
 
   setSong(song: Song) {
@@ -182,7 +204,7 @@ export class Player {
       const next = this.next
       // Keep the prepared progression through edits made during a crossfade.
       const edited = next.mix.prepare(b, next.song.settings.seed)
-      const changed = updateRack(next.rack, next.song.settings, edited.settings)
+      const changed = updateRack(next.rack, next.song.settings, edited.settings, this.midi)
       next.song = edited
       for (const id of changed) this.queueIncoming(next.cursor, true, id)
     }
@@ -192,6 +214,7 @@ export class Player {
       window.clearTimeout(this.transition)
       this.transition = window.setTimeout(() => {
         if (!this.running || !this.rack || !this.song) return
+        this.midi.release()
         this.rack.releaseVoices(this.song.settings)
         this.cursor = this.getBeat()
         if (this.next) {
@@ -201,7 +224,7 @@ export class Player {
         this.tick(true)
       }, 180)
     }
-    for (const id of updateRack(this.rack, a, b)) this.tick(true, id)
+    for (const id of updateRack(this.rack, a, b, this.midi)) this.tick(true, id)
   }
 
   getBeat() {
@@ -248,6 +271,7 @@ export class Player {
   }
 
   private release() {
+    this.midi.release()
     window.clearInterval(this.interval)
     window.clearTimeout(this.transition)
     this.running = false
@@ -276,7 +300,7 @@ export class Player {
     const head = (this.context.currentTime - next.zero) * next.song.settings.bpm / 60
     const from = Math.max(stem ? 0 : next.cursor, head)
     if (from >= until) return
-    schedule(next.rack, next.song, next.zero, from, until, { resumeHeld: resumeHeld || next.cursor === 0, stem })
+    schedule(next.rack, next.song, next.zero, from, until, { resumeHeld: resumeHeld || next.cursor === 0, stem, midi: this.midi })
     next.cursor = until
   }
 
@@ -313,6 +337,7 @@ export class Player {
     if (head >= length) {
       if (this.mix && this.next) {
         // Promote in place. Starting playback again would replay the intro.
+        this.midi.release(rack)
         rack.disconnect()
         const next = this.next
         this.next = undefined
@@ -326,6 +351,7 @@ export class Player {
         return
       }
       if (!this.loop) {
+        this.midi.release()
         this.position = length
         this.running = false
         window.clearInterval(this.interval)
@@ -345,9 +371,9 @@ export class Player {
     const from = Math.max(requeue ? this.position : this.cursor, head)
     const until = requeue ? this.cursor : head + ahead
     if (from >= until) return
-    if (from < length) schedule(rack, song, this.zero, from, Math.min(until, length), { resumeHeld, stem: requeue })
+    if (from < length) schedule(rack, song, this.zero, from, Math.min(until, length), { resumeHeld, stem: requeue, midi: this.midi })
     if (this.loop && until > length) {
-      schedule(rack, song, this.zero + length * seconds, Math.max(0, from - length), until - length, { stem: requeue })
+      schedule(rack, song, this.zero + length * seconds, Math.max(0, from - length), until - length, { stem: requeue, midi: this.midi })
     }
     this.cursor = until
   }

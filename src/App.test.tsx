@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
 import { Player } from './audio'
@@ -257,6 +257,66 @@ it('switches automatic synth voices while keeping a pinned Analog voice and the 
   expect(button('Edit Pulse').textContent).not.toBe(pulse)
   expect(within(button('Edit Lead')).getByText('Ribbon Lead')).toBeTruthy()
   expect(button('Edit Drums').textContent).toBe(kit)
+})
+
+it('requests MIDI only on selection, tracks ports and saves the chosen channel across songs', async () => {
+  const user = userEvent.setup()
+  const port = { id: 'studio', name: 'Studio bus', state: 'connected' }
+  const outputs = new Map([[port.id, port]])
+  const access = Object.assign(new EventTarget(), { outputs })
+  const requestMIDIAccess = vi.fn().mockResolvedValue(access)
+  vi.stubGlobal('navigator', Object.create(navigator, { requestMIDIAccess: { value: requestMIDIAccess } }))
+  const { unmount } = render(<App />)
+  const choose = async (label: string, name: string) => {
+    await user.click(screen.getByRole('combobox', { name: label }))
+    await user.click(await screen.findByRole('option', { name }))
+  }
+  await user.click(button('Drums settings'))
+  expect(requestMIDIAccess).not.toHaveBeenCalled()
+  await choose('Drums voice', 'MIDI')
+  expect(requestMIDIAccess).toHaveBeenCalledWith({ sysex: false })
+  expect(screen.getByRole('combobox', { name: 'MIDI channel' }).textContent).toBe('10')
+  await choose('MIDI channel', '16')
+  await choose('MIDI output', 'Studio bus')
+  expect(button('Edit Drums').textContent).toContain('MIDI · Ch 16')
+  outputs.clear()
+  act(() => { access.dispatchEvent(new Event('statechange')) })
+  expect(screen.getByText(/No MIDI outputs/)).toBeTruthy()
+  outputs.set(port.id, port)
+  act(() => { access.dispatchEvent(new Event('statechange')) })
+  expect(screen.getByRole('combobox', { name: 'MIDI output' }).textContent).toBe('Studio bus')
+  await user.keyboard('{Escape}')
+  await user.click(button('Save to library'))
+  await user.click(button('Generate'))
+  expect(button('Edit Drums').textContent).toContain('MIDI · Ch 16')
+  unmount()
+  render(<App />)
+  await user.click(button('Library'))
+  await user.click(within(screen.getByRole('dialog')).getByText('Nachtfahrt'))
+  await user.click(button('Drums settings'))
+  expect(requestMIDIAccess).toHaveBeenCalledOnce()
+  await user.click(button('Connect MIDI'))
+  expect(screen.getByRole('combobox', { name: 'MIDI output' }).textContent).toBe('Studio bus')
+  expect(screen.getByRole('combobox', { name: 'MIDI channel' }).textContent).toBe('16')
+  await choose('Drums voice', 'Deep')
+  expect(screen.queryByRole('combobox', { name: 'MIDI output' })).toBeNull()
+  expect(button('Edit Drums').textContent).toContain('Deep')
+})
+
+it('shows a recoverable MIDI permission error and lets the track return to Auto', async () => {
+  const user = userEvent.setup()
+  const requestMIDIAccess = vi.fn().mockRejectedValue(new DOMException('Denied'))
+  vi.stubGlobal('navigator', Object.create(navigator, { requestMIDIAccess: { value: requestMIDIAccess } }))
+  render(<App />)
+  await user.click(button('Lead settings'))
+  await user.click(screen.getByRole('combobox', { name: 'Lead voice' }))
+  await user.click(await screen.findByRole('option', { name: 'MIDI' }))
+  expect(await screen.findByText(/Check the MIDI permission/)).toBeTruthy()
+  await user.click(button('Connect MIDI'))
+  expect(requestMIDIAccess).toHaveBeenCalledTimes(2)
+  await user.click(button('Reset track'))
+  expect(screen.queryByText(/Check the MIDI permission/)).toBeNull()
+  expect(button('Edit Lead').textContent).not.toContain('MIDI')
 })
 
 it('recalls the analog controls and resets only their sliders', async () => {

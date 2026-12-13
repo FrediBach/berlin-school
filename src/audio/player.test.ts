@@ -5,6 +5,7 @@ import type { Settings } from '../music/types'
 import { withSongSeed } from '../music/variation'
 import { defaultSynth } from '../music/voices'
 import { Player } from './player'
+import { MidiPlayback } from './midi'
 import { createRack } from './rack'
 import { schedule } from './schedule'
 
@@ -240,9 +241,9 @@ it('refreshes only the edited track through the end of the queue, including a lo
   const resumed = vi.mocked(schedule).mock.calls
   expect(resumed).toHaveLength(2)
   expect(resumed[0][3]).toBeCloseTo(31.84)
-  expect(resumed[0][5]).toEqual({ stem: 'pads', resumeHeld: true })
+  expect(resumed[0][5]).toEqual({ stem: 'pads', resumeHeld: true, midi: expect.any(MidiPlayback) })
   expect(resumed[1][4]).toBe(end)
-  expect(resumed[1][5]).toEqual({ stem: 'pads' })
+  expect(resumed[1][5]).toEqual({ stem: 'pads', midi: resumed[0][5]?.midi })
   expect(createRack).toHaveBeenCalledTimes(1)
   player.dispose()
 })
@@ -256,7 +257,7 @@ it('replaces the current lead phrase without restarting other parts', async () =
   settings.leadStyle = 'Syncopated'
   player.setSong(compose(settings))
   expect(schedule).toHaveBeenCalledOnce()
-  expect(vi.mocked(schedule).mock.calls[0][5]).toEqual({ stem: 'lead', resumeHeld: true })
+  expect(vi.mocked(schedule).mock.calls[0][5]).toEqual({ stem: 'lead', resumeHeld: true, midi: expect.any(MidiPlayback) })
   expect(player.getBeat()).toBeCloseTo(4.4)
   player.dispose()
 })

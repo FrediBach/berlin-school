@@ -11,6 +11,7 @@ import type { Section } from '@/music/form'
 import { isAnalog, resolveVoice, voices } from '@/music/voices'
 import { phrasingName, styles } from '@/music/styles'
 import type { EditSettings, EditTrack } from '@/hooks/useProject'
+import type { MidiDevices } from '@/hooks/useMidi'
 import { clamp } from '@/lib/utils'
 
 function PulseIcon() {
@@ -30,20 +31,69 @@ const tracks = {
   drums:   { name: 'Drums',   color: '#c29963', icon: Drum, description: 'Electronic kick, snare and hats' },
 }
 
-type TrackProps = { id: TrackId; settings: Settings; edit: EditTrack; update: EditSettings }
+type TrackProps = { id: TrackId; settings: Settings; edit: EditTrack; update: EditSettings; midi: MidiDevices }
+const channels = Array.from({ length: 16 }, (_, i) => i + 1)
 
-function VoiceChoice({ id, settings, edit }: Omit<TrackProps, 'update'>) {
-  const voice = settings.tracks[id].voice
+function midiStatus({ supported, pending, ready, error, outputs }: MidiDevices, outputId: string) {
+  if (!supported) return 'Web MIDI requires a compatible browser on HTTPS or localhost.'
+  if (pending) return 'Waiting for MIDI access…'
+  if (!ready) return error || 'Enable MIDI to reconnect this track.'
+  if (!outputs.size) return 'No MIDI outputs found. Connect a synth or enable a virtual MIDI port.'
+  return outputId ? 'Output disconnected. Reconnect it or choose another port.'
+    : 'Choose a synth or virtual MIDI port to hear this track.'
+}
+
+function MidiOptions({ id, settings, edit, midi }: Omit<TrackProps, 'update'>) {
+  const route = settings.tracks[id].midi
+  if (!route) return null
+  const { outputs, supported, ready, pending, connect } = midi
+  const selected = outputs.get(route.outputId)
+  return (
+    <div className="grid gap-2 rounded-md border p-2">
+      <div className="setting-row">
+        Channel
+        <Choice label="MIDI channel" items={channels} value={route.channel}
+          onChange={channel => edit(id, { midi: { ...route, channel } })} />
+      </div>
+      {ready && outputs.size > 0 && (
+        <div className="setting-row gap-2">
+          Output
+          <Select value={selected?.id ?? ''} onValueChange={outputId => edit(id, { midi: { ...route, outputId } })}>
+            <SelectTrigger className="min-w-0" aria-label="MIDI output"><SelectValue placeholder="Choose output" /></SelectTrigger>
+            <SelectContent position="popper" collisionPadding={10} className="max-w-[calc(100vw-20px)]">
+              {Array.from(outputs.values(), port =>
+                <SelectItem key={port.id} value={port.id}>{port.name || port.id}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {!selected && <p role="status" className="text-xs text-muted-foreground">{midiStatus(midi, route.outputId)}</p>}
+      {supported && !ready && !pending && <Button variant="outline" size="sm" onClick={connect}>Connect MIDI</Button>}
+    </div>
+  )
+}
+
+function VoiceChoice({ id, settings, edit, midi }: Omit<TrackProps, 'update'>) {
+  const { voice, midi: route } = settings.tracks[id]
+  function select(value: string) {
+    if (value === 'MIDI') {
+      edit(id, { midi: { outputId: '', channel: id === 'drums' ? 10 : trackIds.indexOf(id) + 1 } })
+      void midi.connect()
+    } else {
+      edit(id, { voice: value === 'Auto' ? 'Auto' : Number(value), midi: undefined })
+    }
+  }
   const choices = voices[id].map(({ name }, index) =>
     <SelectItem key={name} value={String(index)}>{name}</SelectItem>
   )
   return (
-    <Select value={String(voice)} onValueChange={v => edit(id, { voice: v === 'Auto' ? 'Auto' : Number(v) })}>
+    <Select value={route ? 'MIDI' : String(voice)} onValueChange={select}>
       <SelectTrigger aria-label={tracks[id].name + ' voice'}><SelectValue /></SelectTrigger>
       <SelectContent position="popper" align="start">
         <SelectItem value="Auto">
           {voice === 'Auto' ? 'Auto · ' + voices[id][resolveVoice(settings, id)].name : 'Auto'}
         </SelectItem>
+        <SelectItem value="MIDI">MIDI</SelectItem>
         {id === 'drums' ? choices : (['Analog', 'Original'] as const).map(bank =>
           <SelectGroup key={bank}>
             <SelectSeparator />
@@ -56,7 +106,7 @@ function VoiceChoice({ id, settings, edit }: Omit<TrackProps, 'update'>) {
   )
 }
 
-function TrackEditor({ id, settings, edit, update }: TrackProps) {
+function TrackEditor({ id, settings, edit, update, midi }: TrackProps) {
   const track = settings.tracks[id]
   const reset = () => update({
     tracks: { ...settings.tracks, [id]: defaultSettings().tracks[id] },
@@ -74,8 +124,9 @@ function TrackEditor({ id, settings, edit, update }: TrackProps) {
       <p className="-mt-2 mb-1 text-muted-foreground text-xs">{description}</p>
       <div className="setting-row">
         {id === 'drums' ? 'Kit' : 'Voice'}
-        <VoiceChoice id={id} settings={settings} edit={edit} />
+        <VoiceChoice id={id} settings={settings} edit={edit} midi={midi} />
       </div>
+      <MidiOptions id={id} settings={settings} edit={edit} midi={midi} />
       {id === 'lead' && <div className="setting-row">
         Phrasing
         <Choice label="Lead phrasing" items={['Auto', ...styles] as const}
@@ -104,15 +155,18 @@ function TrackEditor({ id, settings, edit, update }: TrackProps) {
       <div className="border-t pt-3">
         <Parameter label="Volume" value={volume} onChange={v => edit(id, { volume: v }, 'volume')} />
       </div>
-      <Parameter label="Pan" min={-100} value={pan} display={pan ? Math.abs(pan) + (pan < 0 ? ' L' : ' R') : 'Center'}
-        onChange={v => edit(id, { pan: v }, 'pan')} />
+      {track.midi ? <p className="text-muted-foreground text-xs">Volume scales note velocity. Set pan on your synth or in your DAW.</p>
+        : <Parameter label="Pan" min={-100} value={pan} display={pan ? Math.abs(pan) + (pan < 0 ? ' L' : ' R') : 'Center'}
+          onChange={v => edit(id, { pan: v }, 'pan')} />}
     </PopoverContent>
   )
 }
 
-function Lane({ id, settings, edit, update, generateTrack }: TrackProps & Pick<ArrangementProps, 'generateTrack'>) {
+function Lane({ id, settings, edit, update, generateTrack, midi }: TrackProps & Pick<ArrangementProps, 'generateTrack'>) {
   const track = settings.tracks[id]
-  const voice = voices[id][resolveVoice(settings, id)].name
+  const voice = track.midi
+    ? (midi.outputs.has(track.midi.outputId) ? 'MIDI' : 'MIDI offline') + ' · Ch ' + track.midi.channel
+    : voices[id][resolveVoice(settings, id)].name
   const { icon: Icon, name, color } = tracks[id]
   const generateLabel = 'Generate ' + name
   const [open, setOpen] = useState(false)
@@ -145,7 +199,7 @@ function Lane({ id, settings, edit, update, generateTrack }: TrackProps & Pick<A
             <Button variant="ghost" size="icon-sm" aria-label={name + ' settings'}><SlidersHorizontal /></Button>
           </PopoverTrigger>
         </div>
-        <TrackEditor id={id} settings={settings} edit={edit} update={update} />
+        <TrackEditor id={id} settings={settings} edit={edit} update={update} midi={midi} />
       </Popover>
     </div>
   )
@@ -209,6 +263,7 @@ const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: nu
 
 interface ArrangementProps {
   song: Song
+  midi: MidiDevices
   edit: EditTrack
   update: EditSettings
   generateTrack: (id: TrackId) => void
@@ -217,7 +272,7 @@ interface ArrangementProps {
   playing: boolean
 }
 
-const Lanes = memo(function Lanes({ song, ...actions }: Pick<ArrangementProps, 'song' | 'edit' | 'update' | 'generateTrack'>) {
+const Lanes = memo(function Lanes({ song, ...actions }: Pick<ArrangementProps, 'song' | 'edit' | 'update' | 'generateTrack' | 'midi'>) {
   return trackIds.map(id => <Lane key={id} settings={song.settings} id={id} {...actions} />)
 })
 
@@ -259,7 +314,7 @@ const Ruler = memo(function Ruler({ bars, zoom }: { bars: number; zoom: number }
   )
 })
 
-export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing }: ArrangementProps) {
+export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing, midi }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
   const { bars } = song.settings
@@ -312,7 +367,7 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
       </div>
       <div className="tracks">
         {song.sections && <SectionJump sections={song.sections} bar={bar} jump={jump} />}
-        <Lanes song={song} edit={edit} update={update} generateTrack={generateTrack} />
+        <Lanes song={song} edit={edit} update={update} generateTrack={generateTrack} midi={midi} />
         <div className="timeline" ref={scroll}>
           <div className="score" style={{ width: zoom * 100 + '%' }}
             onPointerDown={e => {

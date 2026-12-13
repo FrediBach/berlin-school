@@ -76,7 +76,7 @@ export function App() {
           <Generator settings={project.settings} update={update} generate={generate}
             shuffleMelody={shuffleMelody} shuffleVoices={shuffleVoices} />
         </div>
-        <Arrangement song={song} edit={updateTrack} update={update} generateTrack={session.generateTrack}
+        <Arrangement song={song} midi={transport.midi} edit={updateTrack} update={update} generateTrack={session.generateTrack}
           beat={transport.beat} seek={transport.seek} playing={transport.playing} />
       </main>
       <footer className="shell">

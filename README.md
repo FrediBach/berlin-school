@@ -77,6 +77,19 @@ Open the **sliders icon beside the master volume** to adjust the full mix during
 
 Library snapshots save these controls. Older snapshots open with both stages off. Generating a new song keeps your choices and supplies the defaults for snapshots without master settings.
 
+## Play an external synth or DAW
+
+1. Connect a hardware synth or enable a virtual MIDI port for your DAW. Use a browser that supports [Web MIDI](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess) on HTTPS or localhost.
+2. Open a track’s settings and select **MIDI** under **Voice** or **Kit**. Allow MIDI access when prompted.
+3. Choose the **Output** and **Channel**. The five pitched tracks default to channels 1–5 and drums to 10. All tracks can use channels 1–16.
+4. Set the synth to receive on that channel. In a DAW, select the same port and channel as the instrument track’s input and enable monitoring. Press **Play** in Berlin School App.
+
+The track sends note on/off messages in place of its internal sound. Volume scales note velocity. Mute, solo and master mute apply. Choose the patch, pan and effects on the receiving instrument. Mix overlaps the two parts during a transition, with audio fades applied only to the built-in sounds. The app sends no program changes or MIDI clock.
+
+Library saves remember each port and channel. After reloading the app, open a routed track and click **Connect MIDI** to enable the saved routes. A track marked **MIDI offline** stays silent until you reconnect it or select another output. To return to the built-in synth, choose **Auto** or a named voice or kit.
+
+Live routing leaves file exports unchanged. Audio exports use the track’s internal sound. Record your external synth in the DAW to capture its audio.
+
 ## Export to a DAW
 
 All formats use the complete arrangement of the song shown when you open **Export**, even if Mix advances during the download.

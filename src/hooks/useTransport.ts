@@ -4,11 +4,13 @@ import { clamp } from '@/lib/utils'
 import { currentPlan, defaultMix, nextMixStep, type MixPlan } from '@/music/mix'
 import type { Settings, Song } from '@/music/types'
 import { nameFor, type useProject } from './useProject'
+import { useMidi } from './useMidi'
 
 type Session = Pick<ReturnType<typeof useProject>, 'song' | 'prepareNext' | 'advance'>
 
 export function useTransport({ song, prepareNext, advance }: Session) {
   const player = useRef<Player | null>(null)
+  const midi = useMidi()
   const [beat, setBeat] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [mode, setMode] = useState<'once' | 'loop' | 'mix'>('once')
@@ -42,10 +44,19 @@ export function useTransport({ song, prepareNext, advance }: Session) {
   const [error, setError] = useState('')
   const levels = useRef<[number, number]>([0, 0])
 
-  useEffect(() => () => {
-    player.current?.dispose()
-    player.current = null
+  useEffect(() => {
+    const pauseOnExit = () => player.current?.pause()
+    window.addEventListener('pagehide', pauseOnExit)
+    return () => {
+      window.removeEventListener('pagehide', pauseOnExit)
+      player.current?.dispose()
+      player.current = null
+    }
   }, [])
+
+  useLayoutEffect(() => {
+    player.current?.setMidiOutputs(midi.outputs)
+  }, [midi.outputs])
 
   useLayoutEffect(() => {
     player.current?.setLoop(loop)
@@ -106,6 +117,7 @@ export function useTransport({ song, prepareNext, advance }: Session) {
     setError('')
     try {
       const engine = player.current ??= new Player()
+      engine.setMidiOutputs(midi.outputs)
       engine.setLoop(loop)
       engine.setMix(mixing)
       await engine.play(song, beat >= song.totalBeats ? 0 : beat)
@@ -119,7 +131,7 @@ export function useTransport({ song, prepareNext, advance }: Session) {
   const next = playing && mix ? player.current?.getIncoming() : undefined
   const incoming = next && nameFor(next.settings.seed)
   return { playing, beat, seek, toggle, pause, stop, loop, setLoop, mix, setMix, incoming, error, levels, masterLevels,
-    readSpectrum, mixPlan, configureMix }
+    readSpectrum, mixPlan, configureMix, midi }
 }
 
 export type Transport = ReturnType<typeof useTransport>

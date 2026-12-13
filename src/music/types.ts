@@ -11,6 +11,7 @@ export const patternCount = 999
 
 export interface TrackSettings {
   voice: 'Auto' | number // index within the track's patch bank
+  midi?: { outputId: string; channel: number } // Live output, channels 1..16
   voiceOffset?: number // rotate this track's Auto choice within its bank
   volume: number // 0..100
   mute: boolean
