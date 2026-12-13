@@ -115,6 +115,33 @@ it('operates the audio transport and keyboard controls', async () => {
   expect(screen.getByText('Nachtfahrt')).toBeTruthy()
 })
 
+it('seeks to a section without changing the score and follows the playhead back to the start', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Jump to section, currently Prelude'))
+  await user.click(screen.getByRole('button', { name: /^Drift / }))
+  expect(slider('Playback position').getAttribute('aria-valuenow')).toBe('144')
+  expect(button('Jump to section, currently Drift')).toBeTruthy()
+  expect(button('Undo').hasAttribute('disabled')).toBe(true)
+  await user.click(button('Stop'))
+  expect(button('Jump to section, currently Prelude')).toBeTruthy()
+})
+
+it('keeps version 2 arrangements until a new song is generated', async () => {
+  const user = userEvent.setup()
+  const settings = { ...defaultSettings(), version: 2 }
+  localStorage.setItem('klangwerk.library.v1', JSON.stringify([{ title: 'Earlier take', settings }]))
+  render(<App />)
+  await user.click(button('Library'))
+  await user.click(screen.getByText('Earlier take'))
+  await user.click(button('New melody'))
+  expect(screen.queryByRole('button', { name: /^Jump to section/ })).toBeNull()
+  await user.click(button('Generate'))
+  expect(button('Jump to section, currently Prelude')).toBeTruthy()
+  await user.click(button('Undo'))
+  expect(screen.queryByRole('button', { name: /^Jump to section/ })).toBeNull()
+})
+
 it('generates one track at the current playback position with a single undo step', async () => {
   const user = userEvent.setup()
   const voices = () => Array.from(document.querySelectorAll('.instrument small'), el => el.textContent)

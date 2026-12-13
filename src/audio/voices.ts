@@ -2,6 +2,7 @@ import type { Note, TrackId } from '../music/types'
 import { patches, type Patch } from './patches'
 import { kits, percussion } from './drums'
 import { analogVoice, type Articulation } from './analog'
+import { sweepFilter } from './contour'
 
 // The same seed on each graph keeps previews, mix and individual stems in phase.
 export function noiseBuffer(context: BaseAudioContext, seconds: number, stereo = false) {
@@ -88,6 +89,7 @@ export function voice(
 
   // A slow, free-running contour underneath the faster per-note filter envelope.
   const filter = ctx.createBiquadFilter()
+  sweepFilter(filter.detune, note, at, articulation)
   const sweep = 0.84 + 0.3 * Math.sin(note.beat * 0.213 + note.midi * 0.09)
   const cutoff = Math.min(12000, hz * patch.cutoff * (0.45 + note.velocity) * sweep)
   filter.Q.value = patch.resonance

@@ -1,5 +1,6 @@
 import { trackIds, type Note, type Song, type TrackId } from '../music/types'
 import { resolveVoice, synthSettings } from '../music/voices'
+import { filterContour } from './contour'
 import type { Rack } from './rack'
 import { voice } from './voices'
 
@@ -26,6 +27,7 @@ export function schedule(
     if (options.stem && options.stem !== id) continue
     const notes = song.notes[id]
     const patch = resolveVoice(song.settings, id)
+    const contour = filterContour(song, id)
     const bus = rack.channels[id].gain
     const resume = options.resumeHeld && id !== 'drums'
     for (let i = resume ? 0 : firstAt(notes, from); i < notes.length; i++) {
@@ -36,7 +38,7 @@ export function schedule(
       if (gate > 0 && note.velocity > 0) {
         voice(bus, rack.noise, id, note, zero + onset * seconds, gate, patch, {
           seconds, settings, previous: notes[i - 1], elapsed: (onset - note.beat) * seconds,
-          listeners: rack.listeners,
+          listeners: rack.listeners, contour,
         })
       }
     }

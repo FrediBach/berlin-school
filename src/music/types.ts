@@ -1,3 +1,4 @@
+import type { Section } from './form'
 import type { Style } from './styles'
 
 export const trackIds = ['pulse', 'counter', 'bass', 'pads', 'lead', 'drums'] as const
@@ -33,7 +34,7 @@ export interface SynthSettings {
 
 export interface Settings {
   synth?: SynthSettings // Older snapshots use the original voices.
-  version: 1 | 2
+  version: 1 | 2 | 3
   leadStyle: 'Auto' | Style
   soundSeed: number | null // null follows the song seed
   seed: number // positive integer
@@ -61,6 +62,7 @@ export interface Note {
 
 export interface Song {
   settings: Settings
+  sections?: Section[] // absent on scores from the first two engines
   notes: Record<TrackId, Note[]> // sorted ascending by beat
   totalBeats: number // 4/4
 }

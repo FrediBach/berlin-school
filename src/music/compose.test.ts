@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { compose } from './compose'
 import { defaultSettings } from './defaults'
@@ -27,9 +28,21 @@ describe('compose', () => {
     expect(compose(remix).notes).toEqual(song.notes)
     expect(compose({ ...settings, seed: 14723 }).notes).not.toEqual(song.notes)
     expect(song.totalBeats).toBe(256)
-    for (const id of trackIds) {
-      expect(song.notes[id][0].beat).toBeLessThan(4)
-    }
+    expect(song.sections).toEqual(compose(remix).sections)
+    expect(song.notes.pads[0].beat).toBe(0)
+    expect(song.notes.pulse[0].beat).toBeLessThan(song.notes.bass[0].beat)
+    expect(song.notes.bass[0].beat).toBeLessThan(song.notes.counter[0].beat)
+    expect(song.notes.counter[0].beat).toBeLessThan(song.notes.lead[0].beat)
+  })
+
+  it.each([
+    [1, '78c214a6bf77888952678c2bdd24a18cacff021f0481b64fc9f4705de6648631'],
+    [2, '739a0053c22f453f34bdded5f1e10dbf6f7578bf3307645d2c3591343fc1b972'],
+  ] as const)('reconstructs the original version %i Nachtfahrt score', (version, digest) => {
+    const song = compose({ ...defaultSettings(), version })
+    expect(song.sections).toBeUndefined()
+    for (const id of trackIds) expect(song.notes[id][0].beat).toBeLessThan(4)
+    expect(createHash('sha256').update(JSON.stringify(song.notes)).digest('hex')).toBe(digest)
   })
 
   it.each(scales)('keeps %s scores in key, sorted and safe for MIDI', scale => {

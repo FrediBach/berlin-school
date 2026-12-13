@@ -15,6 +15,12 @@ Open the local URL printed by Vite. Press **Play** to start the audio engine. Th
 
 During playback, the gold ring shows the stereo mix from bass at the bottom to treble at the top. The contours move in time with the song and respond to the strength of each frequency range. Pause or enable reduced motion on your device to keep the artwork still.
 
+## Follow the arrangement
+
+Open the section name above the track controls to jump to any passage. The blocks in the piano roll show the same boundaries. Each seed chooses a path through the piece and allocates time to each section. Some songs peak before the quiet passage, others build to a later climax. Eight-bar songs keep the theme and its return in a shorter form.
+
+In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass settling over a long D. The lead introduces a two-bar phrase at **bar 17**. At **bar 37** the bass, drums and counter sequence drop out and the lead plays the call at half speed over the strings. At **bar 41** the original phrase returns over a different accompaniment. The clocks keep their place through the rests, so a seven-step figure can meet the returning theme at a new point in its cycle. The summit starts at **bar 49** and the coda at **bar 57**.
+
 ## Compose a song
 
 - **Generate** changes the composition and every automatic voice. It keeps your tempo, key, scale, length, mix and manual choices. Click the seed beneath the title to enter a specific number or name the song.
@@ -23,10 +29,10 @@ During playback, the gold ring shows the stereo mix from bass at the bottom to t
 - **Voices** changes the sound of the same notes. Each pitched track has ten patches across two banks. Drums have three kits. Choose a voice in a track's settings to keep it when generating songs, changing banks or shuffling voices. Choose Auto to include that track again.
 - Change the tempo, root note, scale and length below the landscape. Songs use 4/4, with lengths from 8 to 128 bars and tempos from 60 to 160 BPM.
 - Drag a knob up or down, tap its outer arc, or use the arrow keys. Hold Shift while dragging for fine control. Double-click a knob to restore its default.
-- **Density** adjusts the number of notes. **Variation** changes how often motifs and chords evolve. **Swing** offsets alternating sixteenths. **Brightness**, **Delay** and **Reverb** shape the sound.
+- **Density** adjusts the number of notes within each section. **Variation** controls how much the sequences and lead change, how quickly chords move and how far the synth filters sweep across the arrangement. At zero, the piece still builds and recedes. **Swing** offsets alternating sixteenths. **Brightness**, **Delay** and **Reverb** shape the sound.
 - Click a track name or its settings icon to change just that part. Step through patterns or pad voicings, adjust activity, change octave, set sequence length and direction where available, or edit volume and pan. For evolving rhythms, try a seven-step counter sequence against an eight-step pulse.
 - Click the arrangement or scrub bar to seek. Use the zoom controls for detail and the fit button to see the full score again. **M** mutes a track and **S** solos it. Multiple solos are supported.
-- Save a snapshot with the bookmark next to the title. **Library** restores all settings including independent melody and voice changes in this browser. Songs saved in the first release retain the original score and sounds until edited. Generating a new song uses the new engine. Clearing the site's storage removes them. Use **Undo** and **Redo** for recent changes during a session.
+- Save a snapshot with the bookmark next to the title. **Library** restores all settings including independent melody and voice changes in this browser. Older snapshots keep their original arrangement engine and sounds. Generating a new song or entering a different seed switches to the latest engine. Clearing the site's storage removes saved songs. Use **Undo** and **Redo** for recent changes during a session.
 
 | Shortcut | Action |
 | --- | --- |
@@ -54,7 +60,7 @@ All formats use the complete arrangement, regardless of playback position or loo
 
 | Format | Contents |
 | --- | --- |
-| Multitrack MIDI | Standard MIDI format 1 at 960 ticks per quarter note, a tempo and time signature track, and six named instrument tracks. Drums use channel 10. Program changes suggest similar General MIDI instruments. Use the WAVs to reproduce the exact synth sounds. |
+| Multitrack MIDI | Standard MIDI format 1 at 960 ticks per quarter note. The conductor track carries tempo, time signature and section markers. Six named instrument tracks include drums on channel 10. Program changes suggest similar General MIDI instruments. Use the WAVs for the synth sounds and filter sweeps. |
 | Full mix | Stereo MP3 at 320 kbps, 44.1 kHz. Includes the current effects, mute, solo and mix settings. |
 | Individual stems | One stereo 24-bit PCM WAV at 44.1 kHz or a ZIP of all six. Each track renders in isolation with its level, pan, effects and master gain. Mute and solo are ignored. |
 
@@ -62,7 +68,7 @@ Line up every WAV at the start of bar one. Audio includes a three-second effects
 
 ## Extend the instrument
 
-The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings and sorted per-track notes. Treat both as read-only. Positions and durations are in quarter-note beats. Playback, the piano roll and exporters read the same score.
+The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings, sections and sorted per-track notes. Treat these as read-only. Note positions and durations are in quarter-note beats. [form.ts](src/music/form.ts) plans sections in zero-based bars with an exclusive end. Playback, the piano roll and exporters read the same score. Both synth banks follow the beat-based filter ramps in [contour.ts](src/audio/contour.ts).
 
 | Area | Files and responsibilities |
 | --- | --- |

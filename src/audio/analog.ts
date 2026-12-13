@@ -1,6 +1,7 @@
 import type { Note, SynthSettings, TrackId } from '../music/types'
 import { defaultSynth } from '../music/voices'
 import type { AnalogPatch } from './analogPatches'
+import { sweepFilter, type FilterPoint } from './contour'
 import { modulation, oscillator } from './oscillator'
 
 type Part = Exclude<TrackId, 'drums'>
@@ -11,6 +12,7 @@ export interface Articulation {
   elapsed: number // seeking into a held note
   settings: SynthSettings
   listeners?: Set<SynthListener>
+  contour?: FilterPoint[]
 }
 
 const reference = { pulse: 57, counter: 67, bass: 35, pads: 56, lead: 69 }
@@ -109,6 +111,8 @@ export function analogVoice(
   const timing = { at, elapsed, gate: gate + elapsed }
   const first = lowpass(ctx, patch, note, id, timing, motion.depth, false)
   const second = lowpass(ctx, patch, note, id, timing, motion.depth, true)
+  sweepFilter(first.detune, note, at, articulation)
+  sweepFilter(second.detune, note, at, articulation)
   const input = ctx.createGain()
   const shaper = ctx.createWaveShaper()
   shaper.curve = saturation

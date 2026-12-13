@@ -11,7 +11,7 @@ import { trackIds, type Settings } from '@/music/types'
 
 const controls = {
   density: ['Density', 'How many notes play'],
-  variation: ['Variation', 'Pattern changes and harmonic movement'],
+  variation: ['Variation', 'Motif changes, harmonic movement and filter sweeps'],
   swing: ['Swing', 'Delay alternating sixteenth notes'],
   brightness: ['Brightness', 'Open or close the low-pass filter'],
   delay: ['Delay', 'Tempo-synced echoes'],

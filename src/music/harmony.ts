@@ -1,3 +1,4 @@
+import { arrange, type Section } from './form'
 import type { Scale, Settings } from './types'
 
 interface Mode {
@@ -89,12 +90,58 @@ function classicHarmony(settings: Settings, random: () => number) {
 // turnarounds. At low variation each phrase stretches across sixteen bars.
 const rhythms = [[2, 2, 2, 2], [3, 1, 2, 2], [4, 2, 1, 1], [1, 1, 2, 4], [2, 1, 3, 2], [1, 3, 1, 3]]
 
-export function harmony(settings: Settings, random: () => number) {
+function sectionHarmony(settings: Settings, sections: Section[], mode: Mode, main: number[], reply: number[], rhythm: number) {
+  const bars: Chord[] = []
+  const { variation, root } = settings
+  const stretch = variation < 25 && settings.bars >= 32 ? 2 : 1
+  const fast = variation >= 75 || settings.bars <= 16
+  for (const { name, start, end } of sections) {
+    // Share chord objects inside a hold so pads can ring across barlines.
+    // A new section always gets a fresh attack, even on the same degree.
+    function hold(degree: number, length: number) {
+      const chord = chordAt(root, mode, degree)
+      for (let i = 0; i < length && bars.length < end; i++) bars.push(chord)
+    }
+    const length = end - start
+    if (name === 'Prelude') {
+      hold(0, length)
+    } else if (name === 'Pulse') {
+      // Let the interlocking clocks establish themselves over a tonic pedal.
+      hold(0, variation < 25 ? length : Math.ceil(length / 2))
+      hold(main[1], length)
+    } else if (name === 'Drift') {
+      hold(reply[1], Math.ceil(length / 2))
+      hold(reply[3], length)
+    } else if (name === 'Coda') {
+      hold(main[3], Math.floor(length / 2))
+      hold(0, length)
+    } else {
+      for (let cycle = 0; bars.length < end; cycle++) {
+        const contrast = name === 'Ascent' || (cycle % 2 === 1 && variation >= 40)
+        const degrees = contrast ? reply : main
+        const spans = rhythms[(rhythm + Number(contrast)) % rhythms.length]
+        for (let i = 0; i < degrees.length; i++) {
+          // The reprise starts with the exact harmonic rhythm of the theme.
+          // Increase the rate of change under the developed figure.
+          const index = name === 'Ascent' ? (i + 1) % degrees.length : i
+          const span = fast || (name === 'Summit' && variation >= 40) ? 1 : spans[i] * stretch
+          hold(degrees[index], span)
+        }
+      }
+    }
+  }
+  return bars
+}
+
+export function harmony(settings: Settings, random: () => number, sections = arrange(settings)) {
   if (settings.version === 1) return classicHarmony(settings, random)
   const mode = modes[settings.scale]
   const patterns = mode.progressions
   const primary = Math.floor(random() * patterns.length)
   const reply = (primary + 1 + Math.floor(random() * (patterns.length - 1))) % patterns.length
+  if (sections) {
+    return sectionHarmony(settings, sections, mode, patterns[primary], patterns[reply], Math.floor(random() * rhythms.length))
+  }
   const rotation = random() < .5 ? 0 : 1 + Math.floor(random() * 3)
   const rhythm = Math.floor(random() * rhythms.length)
   const stretch = settings.variation < 25 && settings.bars >= 16 ? 2 : 1

@@ -20,6 +20,14 @@ it('round-trips every part and its timing through an independent format 1 MIDI r
   expect(tracks[0].find(e => e.type === 'setTempo')?.microsecondsPerBeat)
     .toBe(Math.round(60_000_000 / settings.bpm))
   expect(tracks[0].find(e => e.type === 'timeSignature')).toMatchObject({ numerator: 4, denominator: 4 })
+  let conductorTick = 0
+  const markers = []
+  for (const event of tracks[0]) {
+    conductorTick += event.deltaTime
+    if (event.type === 'marker') markers.push([conductorTick, event.text])
+  }
+  expect(markers).toEqual(song.sections!.map(s => [s.start * 4 * 960, s.name]))
+  expect(conductorTick).toBe(song.totalBeats * 960)
   for (const [index, id] of trackIds.entries()) {
     const track = tracks[index + 1]
     expect(track.find(e => e.type === 'trackName')?.text.toLowerCase()).toBe(id)

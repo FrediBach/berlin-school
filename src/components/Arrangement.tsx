@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, Drum, Layers, Maximize, Minus, Plus, SlidersHorizontal, Waves } from 'lucide-react'
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, Drum, Layers, Maximize, Minus, Plus, SlidersHorizontal, Waves } from 'lucide-react'
 import { Slider } from './ui/slider'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSepa
 import { Choice, Hint, Parameter } from './Controls'
 import { directions, isAudible, patternCount, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
 import { defaultSettings } from '@/music/defaults'
+import type { Section } from '@/music/form'
 import { isAnalog, resolveVoice, voices } from '@/music/voices'
 import { phrasingName, styles } from '@/music/styles'
 import type { EditSettings, EditTrack } from '@/hooks/useProject'
@@ -181,7 +182,8 @@ const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: nu
       ctx.scale(ratio, ratio)
       const laneHeight = h / trackIds.length
       const { bars } = song.settings
-      const sections = Math.max(1, bars / (bars > 32 ? 8 : 4))
+      const span = bars > 32 ? 8 : 4
+      const sections = song.sections ?? Array.from({ length: bars / span }, (_, i) => ({ start: i * span, end: (i + 1) * span }))
       for (const [index, id] of trackIds.entries()) {
         const { color } = tracks[id]
         ctx.save()
@@ -189,9 +191,8 @@ const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: nu
         const inactive = !isAudible(song.settings, id) || !song.settings.tracks[id].volume
         ctx.fillStyle = color
         ctx.globalAlpha = inactive ? .022 : .085
-        const cell = w / sections
-        for (let i = 0; i < sections; i++) {
-          ctx.fillRect(i * cell + 1, 5, cell - 2, laneHeight - 10)
+        for (const { start, end } of sections) {
+          ctx.fillRect(start * w / bars + 1, 5, (end - start) * w / bars - 2, laneHeight - 10)
         }
         const pad = Math.max(9, laneHeight * .22)
         ctx.translate(0, pad)
@@ -220,6 +221,33 @@ const Lanes = memo(function Lanes({ song, ...actions }: Pick<ArrangementProps, '
   return trackIds.map(id => <Lane key={id} settings={song.settings} id={id} {...actions} />)
 })
 
+const SectionJump = memo(function SectionJump({ sections, bar, jump }: {
+  sections: Section[]; bar: number; jump: (start: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const current = sections.find(s => bar <= s.end)!
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className="section-jump" aria-label={'Jump to section, currently ' + current.name}>
+        {current.name} <ChevronDown size={13} />
+      </PopoverTrigger>
+      <PopoverContent aria-label="Jump to section" className="w-48 p-1" align="start">
+        {sections.map(s => (
+          <Button key={s.start} variant="ghost" size="sm" aria-current={s === current}
+            aria-label={s.name + ' from bar ' + (s.start + 1)}
+            className="w-full justify-between aria-[current=true]:text-primary"
+            onClick={() => { setOpen(false); jump(s.start) }}>
+            {s.name}
+            <span className="font-mono text-xs text-muted-foreground">
+              {s.start + 1 === s.end ? s.end : `${s.start + 1}–${s.end}`}
+            </span>
+          </Button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+})
+
 export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
@@ -228,6 +256,11 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
   const bar = Math.min(bars, 1 + Math.floor(beat / 4))
   const division = Math.max(1, Math.round(bars / 16 / zoom))
   const labels = Array.from({ length: Math.ceil(bars / division) }, (_, i) => division * i)
+  const jump = useCallback((start: number) => {
+    seek(start * 4)
+    const el = scroll.current
+    if (el && zoom > 1) el.scrollLeft = start / bars * el.scrollWidth
+  }, [bars, seek, zoom])
 
   useEffect(() => {
     const el = scroll.current
@@ -269,6 +302,7 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
         </div>
       </div>
       <div className="tracks">
+        {song.sections && <SectionJump sections={song.sections} bar={bar} jump={jump} />}
         <Lanes song={song} edit={edit} update={update} generateTrack={generateTrack} />
         <div className="timeline" ref={scroll}>
           <div className="score" style={{ width: zoom * 100 + '%' }}

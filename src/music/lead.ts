@@ -1,3 +1,4 @@
+import { arrange, type Section } from './form'
 import { scaleIntervals, type Chord } from './harmony'
 import { patternSeed, stream } from './random'
 import { onset } from './rhythm'
@@ -96,7 +97,87 @@ function pitch(scale: number[], target: number, chord?: Chord, avoid?: number) {
   return scale[index]
 }
 
-export function lead(settings: Settings, chords: Chord[], intensity: (bar: number) => number): Note[] {
+interface Phrase {
+  startBar: number
+  endBar: number
+  events: ReturnType<typeof motif>
+  shift: number
+  inversion: number
+  rhythmBar: number // Repeat the same rests when the theme returns.
+}
+
+function registerShift(name: Section['name'], position: number, develop: boolean) {
+  switch (name) {
+    case 'Ascent': return 2 + position % 3
+    case 'Summit': return 4
+    case 'Drift':
+    case 'Coda': return -2
+    default: return develop ? 2 : 0
+  }
+}
+
+function* phrases(settings: Settings, sections: Section[] | undefined, style: Style,
+  random: () => number, intensity: (bar: number) => number): Generator<Phrase> {
+  const seed = patternSeed(settings, 'lead')
+  const variation = settings.variation / 100
+  const echo = style === 'Echoes'
+  const theme = motif(style, random)
+  const reply = motif(style, random)
+
+  if (!sections) {
+    // Previously saved scores alternate three independent hooks every eight bars.
+    const hooks = [theme, reply, motif(style, random)]
+    const form = choose([[0, 1, 0, 2], [0, 0, 1, 2], [0, 1, 2, 1], [0, 2, 1, 0]], random)
+    for (let startBar = 0; startBar < settings.bars; startBar += 2) {
+      const phrase = stream(seed, 20, startBar)
+      const position = (startBar / 2) % form.length
+      const events = hooks[form[position]]
+      const phraseEnergy = intensity(startBar) + stream(seed, 22, startBar)()
+      if (position > 0 && phraseEnergy < (echo ? 1.35 : 1.1)) continue
+      const answer = position === 0 || echo || phraseEnergy >= 1.65
+      const develop = position > 0 && phrase() < variation
+      const shift = develop ? choose([-3, -2, 2, 3], phrase) : 0
+      const inversion = develop && phrase() < 0.5 ? -1 : 1
+      yield { startBar, endBar: startBar + (answer ? 2 : 1), events, shift, inversion, rhythmBar: startBar }
+    }
+    return
+  }
+
+  // Keep the opening gesture in every movement. Change its answer, sequence it
+  // upwards, then let just the call hang over the quiet middle at half speed.
+  const call = theme.filter(event => event.step < 16)
+  const alternate = echo ? theme : call.concat(reply.filter(event => event.step >= 16))
+  const suspended = call.map(event => ({
+    ...event, step: event.step * 2, gate: Math.max(event.gate, .86), velocity: event.velocity * .83,
+  }))
+  const closing = suspended.slice(0, 2)
+  const themeBar = sections.find(section => section.name === 'Theme')?.start
+  for (const { name, start, end } of sections) {
+    if (name === 'Prelude' || name === 'Pulse') continue
+    const fragment = name === 'Drift' ? suspended : name === 'Coda' ? closing : undefined
+    const threshold = fragment ? 1.62 : echo ? 1.35 : 1.12
+    for (let startBar = start; startBar < end; startBar += 2) {
+      const position = (startBar - start) / 2
+      const energy = intensity(startBar) + stream(seed, 22, startBar)()
+      if (position > 0 && energy < threshold) continue
+      const stateTheme = position === 0 && (name === 'Theme' || name === 'Return')
+      const change = stream(seed, 20, startBar)
+      const develop = !stateTheme && !fragment && change() < variation
+      const answer = stateTheme || echo || fragment || energy >= 1.65
+      const shift = registerShift(name, position, develop)
+      const inversion = develop && change() < .5 ? -1 : 1
+      // Occasionally give the answering figure both bars to itself. Keep
+      // the original call at the summit so the two gestures can trade places.
+      const solo = develop && (name === 'Ascent' || position % 2 === 1)
+      const events = fragment ?? (solo ? reply : develop ? alternate : theme)
+      const rhythmBar = stateTheme ? (themeBar ?? startBar) : startBar
+      yield { startBar, endBar: Math.min(end, startBar + (answer ? 2 : 1)), events, shift, inversion, rhythmBar }
+    }
+  }
+}
+
+export function lead(settings: Settings, chords: Chord[], intensity: (bar: number) => number,
+  sections = arrange(settings)): Note[] {
   const seed = patternSeed(settings, 'lead')
   const random = stream(seed, 4)
   const style = resolveStyle(settings)
@@ -107,37 +188,24 @@ export function lead(settings: Settings, chords: Chord[], intensity: (bar: numbe
   const home = scale.findIndex(midi => midi >= center)
   const transpose = settings.tracks.lead.octave * 12
   const variation = settings.variation / 100
-  const hooks = [motif(style, random), motif(style, random), motif(style, random)]
-  const form = choose([[0, 1, 0, 2], [0, 0, 1, 2], [0, 1, 2, 1], [0, 2, 1, 0]], random)
+  const echo = style === 'Echoes'
   const notes: Note[] = []
 
-  for (let startBar = 0; startBar < settings.bars; startBar += 2) {
-    const phrase = stream(seed, 20, startBar)
-    const position = (startBar / 2) % form.length
-    const events = hooks[form[position]]
-    // State the hook at the start of each eight-bar section. Leave a one-
-    // or two-bar opening for the sequencers between less energetic phrases.
-    const phraseEnergy = intensity(startBar) + stream(seed, 22, startBar)()
-    const echo = style === 'Echoes'
-    if (position > 0 && phraseEnergy < (echo ? 1.35 : 1.1)) continue
-    const answer = position === 0 || echo || phraseEnergy >= 1.65
-    // Return to the signature hook every eight bars. In between, transpose
-    // or invert the gesture and add occasional grace notes as variation rises.
-    const develop = position > 0 && phrase() < variation
-    const shift = develop ? choose([-3, -2, 2, 3], phrase) : 0
-    const inversion = develop && phrase() < 0.5 ? -1 : 1
+  for (const phrase of phrases(settings, sections, style, random, intensity)) {
+    const { startBar, endBar, events, shift, inversion, rhythmBar } = phrase
     const start = pitch(scale, home + shift, chords[startBar])
     const origin = scale.indexOf(start)
     let previous: number | undefined
     for (const [i, event] of events.entries()) {
       const bar = startBar + Math.floor(event.step / 16)
-      if (bar >= settings.bars - 1 || (!answer && event.step >= 16)) break
+      if (bar >= settings.bars - 1 || bar >= endBar) break
       const energy = intensity(bar)
       if (!energy) continue
       const first = i === 0 || (events[i - 1].step < 16 && event.step >= 16)
-      const change = stream(seed, 21, startBar * 16 + (echo ? event.step % 16 : event.step))
+      const change = stream(seed, 21, rhythmBar * 16 + (echo ? event.step % 16 : event.step))
       const threshold = change() * (first ? 0.56 : 1.08)
-      if (threshold > energy && !(startBar === 0 && i === 0)) continue
+      const entry = i === 0 && (sections !== undefined || startBar === 0)
+      if (!entry && threshold > energy) continue
       const step = startBar * 16 + event.step
       const beat = onset(settings, step)
       const next = Math.min((bar + 1) * 16, startBar * 16 + (events[i + 1]?.step ?? 32))
@@ -147,7 +215,7 @@ export function lead(settings: Settings, chords: Chord[], intensity: (bar: numbe
       // Syncopation uses repeated notes, and an echo restates its opening pitch.
       const repeat = style === 'Syncopated' || (echo && first)
       const midi = pitch(scale, target, anchor ? chords[bar] : undefined, repeat ? undefined : previous)
-      const flourish = next - step >= 5 && change() < variation * energy * 0.42
+      const flourish = !sections && next - step >= 5 && change() < variation * energy * 0.42
       const end = onset(settings, flourish ? next - 2 : next)
       notes.push({ beat, midi: midi + transpose, duration: (end - beat) * event.gate, velocity: event.velocity })
       previous = midi
@@ -161,7 +229,7 @@ export function lead(settings: Settings, chords: Chord[], intensity: (bar: numbe
   if (intensity(settings.bars - 1) > 0) {
     const tonics = scale.filter(midi => midi % 12 === settings.root)
     const tonic = tonics.reduce((a, b) => Math.abs(a - center) < Math.abs(b - center) ? a : b)
-    notes.push({ beat: (settings.bars - 1) * 4, midi: tonic + transpose, duration: 3.8, velocity: 0.66 })
+    notes.push({ beat: (settings.bars - 1) * 4, midi: tonic + transpose, duration: 3.8, velocity: sections ? .52 : .66 })
   }
   return notes
 }

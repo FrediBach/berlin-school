@@ -72,9 +72,14 @@ function instrument(song: Song, id: TrackId, channel: number, end: number) {
 export function encodeMidi(song: Song) {
   const end = Math.round(song.totalBeats * ppq)
   const tempo = Math.round(60_000_000 / song.settings.bpm)
+  const markers = (song.sections ?? []).map(({ name, start }) => {
+    const text = encoder.encode(name)
+    return { tick: start * 4 * ppq, bytes: [0xff, 0x06, ...variableLength(text.length), ...text] }
+  })
   const conductor = track('Conductor', [
     { tick: 0, bytes: [0xff, 0x51, 3, tempo >>> 16, tempo >>> 8 & 255, tempo & 255] },
     { tick: 0, bytes: [0xff, 0x58, 4, 4, 2, 24, 8] },
+    ...markers,
   ], end)
   return new Uint8Array([
     ...chunk('MThd', [0, 1, 0, trackIds.length + 1, ppq >>> 8, ppq & 255]),

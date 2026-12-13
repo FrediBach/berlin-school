@@ -102,7 +102,10 @@ it('changes the lead phrasing, sequencer clocks and automatic voices between con
     for (const id of trackIds) expect(resolveVoice(next, id)).not.toBe(resolveVoice(settings, id))
     phrases.add(resolveStyle(next))
     sounds.add(palette(next).join())
-    rhythms.add(compose(next).notes.lead.filter(n => n.beat < 4).map(n => n.beat).join())
+    const song = compose(next)
+    const start = song.sections!.find(s => s.name === 'Theme')!.start * 4
+    rhythms.add(song.notes.lead.filter(n => n.beat >= start && n.beat < start + 4)
+      .map(n => (n.beat - start).toFixed(3)).join())
     settings = next
   }
   expect(phrases.size).toBe(styles.length)
