@@ -497,3 +497,41 @@ it('ends dial and timeline drags when the browser cancels pointer capture', () =
     expect(captured).toBe(false)
   }
 })
+
+it('copies an editable snapshot of unsaved changes without adding it to the library', async () => {
+  const user = userEvent.setup()
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+  const view = render(<App />)
+  fireEvent.keyDown(slider('Density'), { key: 'ArrowUp' })
+  await user.click(button('Mute Bass'))
+  await user.click(button('Share'))
+  await user.click(button('Copy link'))
+  expect(button('Copied')).toBeTruthy()
+  const url = new URL(write.mock.calls[0][0])
+  expect(url.hash).toMatch(/^#song=1\.[\w-]+$/)
+  view.unmount()
+  const original = location.href
+  try {
+    history.replaceState(null, '', url)
+    render(<App />)
+    expect(slider('Density').getAttribute('aria-valuenow')).toBe('63')
+    expect(button('Mute Bass').getAttribute('aria-pressed')).toBe('true')
+    expect(localStorage.getItem('klangwerk.library.v1')).toBeNull()
+    await user.click(button('Mute Bass'))
+    expect(button('Undo').hasAttribute('disabled')).toBe(false)
+  } finally {
+    history.replaceState(null, '', original)
+  }
+})
+
+it('offers manual copying when clipboard access is blocked', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'))
+  render(<App />)
+  await user.click(button('Share'))
+  await user.click(button('Copy link'))
+  const input = screen.getByLabelText<HTMLInputElement>('Song link')
+  expect(screen.getByRole('status').textContent).toContain('manually')
+  expect(input.selectionStart).toBe(0)
+  expect(input.selectionEnd).toBe(input.value.length)
+})

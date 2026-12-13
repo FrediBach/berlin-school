@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { AudioLines, Check, Download, Files, Heart, Piano, Trash2 } from 'lucide-react'
+import { AudioLines, Check, Copy, Download, Files, Heart, Piano, Trash2 } from 'lucide-react'
 import { Choice } from './Controls'
+import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog'
 import { roots, time } from '@/lib/utils'
@@ -9,6 +10,39 @@ import { isAudible, trackIds, type Song, type TrackId } from '@/music/types'
 import { phrasingName } from '@/music/styles'
 import { resolveVoice, voices } from '@/music/voices'
 import type { ExportFormat } from '@/export'
+
+export function ShareDialog({ url, close }: { url: string; close: () => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle')
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setStatus('copied')
+    } catch {
+      input.current?.select()
+      setStatus('manual')
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={open => { if (!open) close() }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Share song</DialogTitle>
+          <DialogDescription>
+            Anyone with this link can open and edit a copy of your song. MIDI device settings stay on this device.
+          </DialogDescription>
+        </DialogHeader>
+        <Input ref={input} aria-label="Song link" readOnly value={url} onClick={event => event.currentTarget.select()} />
+        <Button onClick={copy} aria-live="polite">
+          {status === 'copied' ? <><Check /> Copied</> : <><Copy /> Copy link</>}
+        </Button>
+        {status === 'manual' && <p role="status" className="text-sm">Copy the selected link manually.</p>}
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 const formats = {
   midi: { label: 'Multitrack MIDI', spec: 'Six instrument tracks and a tempo map', icon: Piano, extension: '.mid' },

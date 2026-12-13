@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
-import { Download, Folder, Redo2, Undo2 } from 'lucide-react'
+import { Download, Folder, Redo2, Share2, Undo2 } from 'lucide-react'
 import { TooltipProvider } from './components/ui/tooltip'
 import { Button } from './components/ui/button'
 import { Hint } from './components/Controls'
 import { Arrangement } from './components/Arrangement'
 import { Deck } from './components/Deck'
 import { Generator } from './components/Generator'
-import { ExportDialog, LibraryDialog } from './components/ProjectDialogs'
+import { ExportDialog, LibraryDialog, ShareDialog } from './components/ProjectDialogs'
+import { readShare, shareUrl } from './lib/share'
 import { useProject } from './hooks/useProject'
 import { useTransport } from './hooks/useTransport'
 import type { Song } from './music/types'
 
 export function App() {
-  const session = useProject()
+  const [initial] = useState(() => readShare(window.location.hash))
+  const [invalidLink, setInvalidLink] = useState(initial === null)
+  const session = useProject(initial)
   const { project, song, update, updateTrack, editProject, undo, redo, canUndo, canRedo, saved } = session
   const transport = useTransport(session)
-  const [dialog, setDialog] = useState<'library' | { song: Song; title: string } | null>(null)
+  const [dialog, setDialog] = useState<'library' | { url: string } | { song: Song; title: string } | null>(null)
   const [storageError, setStorageError] = useState(false)
 
   const { seek } = transport
@@ -45,6 +48,21 @@ export function App() {
     } else if (e.key === 'g') generate()
   })
 
+  const openShare = useEffectEvent(() => {
+    const shared = readShare(window.location.hash)
+    setInvalidLink(shared === null)
+    if (shared) {
+      transport.stop()
+      session.load(shared)
+      setDialog(null)
+    }
+  })
+
+  useEffect(() => {
+    window.addEventListener('hashchange', openShare)
+    return () => window.removeEventListener('hashchange', openShare)
+  }, [])
+
   useEffect(() => {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -62,11 +80,16 @@ export function App() {
             <Hint label="Undo"><Button aria-label="Undo" size="icon-sm" variant="ghost" disabled={!canUndo} onClick={undo}><Undo2 /></Button></Hint>
             <Hint label="Redo"><Button aria-label="Redo" size="icon-sm" variant="ghost" disabled={!canRedo} onClick={redo}><Redo2 /></Button></Hint>
           </div>
-          <Button variant="outline" className="library" aria-label="Library" onClick={() => setDialog('library')}><Folder /> <span>Library</span></Button>
-          <Button className="export" onClick={() => setDialog({ song, title: project.title })}><Download /> Export</Button>
+          <Button variant="outline" className="project-action" aria-label="Library" onClick={() => setDialog('library')}><Folder /> <span>Library</span></Button>
+          <Button variant="outline" className="project-action" aria-label="Share"
+            onClick={() => setDialog({ url: shareUrl(project, window.location) })}><Share2 /> <span>Share</span></Button>
+          <Button className="export" aria-label="Export" onClick={() => setDialog({ song, title: project.title })}><Download /> <span>Export</span></Button>
         </div>
       </header>
       <main className="shell">
+        {invalidLink && <div role="alert" className="mb-3 text-sm text-orange-300">
+          This song link is incomplete or unsupported. <button className="underline" onClick={() => setInvalidLink(false)}>Dismiss</button>
+        </div>}
         {(storageError || transport.error) && <div role="alert" className="mb-3 text-sm text-orange-300">
           {transport.error || 'Your browser could not save changes to the library. Check available storage.'}
         </div>}
@@ -87,7 +110,9 @@ export function App() {
         <span className="copyright">© 2026 <a href="https://fredibach.com/" target="_blank" rel="noopener noreferrer">Fredi Bach</a></span>
         <div className="shortcuts"><kbd>Space</kbd> Play / pause <kbd>G</kbd> Generate</div>
       </footer>
-      {dialog && dialog !== 'library' && <ExportDialog {...dialog} close={close} />}
+      {dialog && dialog !== 'library' && ('url' in dialog
+        ? <ShareDialog url={dialog.url} close={close} />
+        : <ExportDialog {...dialog} close={close} />)}
       {dialog === 'library' && <LibraryDialog library={session.library} close={close} save={save}
         saved={saved} remove={index => setStorageError(!session.remove(index))}
         load={p => { transport.stop(); session.load(p); close() }} />}

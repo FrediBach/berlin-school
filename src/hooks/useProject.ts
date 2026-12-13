@@ -59,10 +59,10 @@ function readLibrary(): Project[] {
   return []
 }
 
-export function useProject() {
+export function useProject(initial?: Project | null) {
   const [library, setLibrary] = useState<Project[]>(readLibrary)
   const [history, setHistory] = useState<History>(() => ({
-    past: [], present: { title: 'Nachtfahrt', settings: defaultSettings() }, future: [],
+    past: [], present: initial ?? { title: 'Nachtfahrt', settings: defaultSettings() }, future: [],
   }))
   const { present: project, past, future } = history
   const { settings } = project

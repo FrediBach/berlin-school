@@ -17,6 +17,12 @@ Open the local URL printed by Vite. Press **Play** to start the audio engine. Th
 
 During playback, the gold ring shows the stereo mix from bass at the bottom to treble at the top. The contours move in time with the song and respond to the strength of each frequency range. Pause or enable reduced motion on your device to keep the artwork still.
 
+## Share a song
+
+Choose **Share** and then **Copy link** to capture the current song, including unsaved edits. Anyone with the link can play, edit and save their own copy. Use Share again to send later changes.
+
+The link stores the title, seeds, arrangement and mix settings in a compressed URL fragment. The browser recreates the music locally. Live MIDI device assignments and your library stay private.
+
 ## Play a continuous mix
 
 Turn on **Mix** beside Loop, then press **Play**. You can also turn Mix on during playback. Berlin School App generates the next song ahead of time. The songs overlap for the last two bars, or one bar for eight-bar songs. **Fading in** shows the incoming title.
