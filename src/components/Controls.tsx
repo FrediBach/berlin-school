@@ -30,15 +30,16 @@ export function Choice<T extends Option>({ label, items, value, onChange, render
   )
 }
 
-export function Parameter({ label, value, onChange, min = 0, max = 100, display = value + '%' }: {
-  label: string; value: number; min?: number; max?: number; display?: string; onChange: (n: number) => void
+export function Parameter({ label, value, onChange, min = 0, max = 100, step, disabled, display = value + '%' }: {
+  label: string; value: number; min?: number; max?: number; step?: number; disabled?: boolean
+  display?: string; onChange: (n: number) => void
 }) {
   return (
     <div>
       <div className="flex justify-between text-sm">
         <span>{label}</span><span className="font-mono text-muted-foreground">{display}</span>
       </div>
-      <Slider aria-label={label} aria-valuetext={display} min={min} max={max}
+      <Slider aria-label={label} aria-valuetext={display} min={min} max={max} step={step} disabled={disabled}
         value={[value]} onValueChange={([v]) => onChange(v)} />
     </div>
   )

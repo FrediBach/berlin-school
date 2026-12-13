@@ -62,7 +62,7 @@
 .fader [data-slot=slider-thumb] { background: #e9d3b1; }
 .fader:hover [data-slot=slider-thumb] { background: var(--color-accent-foreground); }
 [data-slot=popover-content], [data-slot=dialog-content] { max-height: calc(100dvh - 30px); overflow: auto; }
-.synth-editor[data-slot=popover-content], .track-editor[data-slot=popover-content] { max-height: min(calc(100dvh - 30px), var(--radix-popover-content-available-height)); }
+:is(.synth-editor, .track-editor, .bus-editor)[data-slot=popover-content] { max-height: min(calc(100dvh - 30px), var(--radix-popover-content-available-height)); }
 [data-slot=select-content] { max-height: min(340px, var(--radix-select-content-available-height)); }
 [data-slot=dialog-overlay] { backdrop-filter: blur(4px); background: #090805ba; }
 [data-slot=dialog-content], [data-slot=popover-content], [data-slot=select-content] {
@@ -209,10 +209,30 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .song-settings button:hover, .song-settings button[aria-expanded=true] { background: #e7c28512; }
 .song-settings button:focus-visible { outline: 2px solid var(--primary); }
 .song-settings button svg { width: 14px; height: 14px; color: var(--primary); opacity: 1; }
-.master { width: 18%; max-width: 145px; gap: 10px; margin-left: 8px; }
+.master { width: 23%; max-width: 180px; min-width: 110px; gap: 9px; margin: 0 -7px 0 8px; }
+.master .fader { flex: 1; }
 .master button { padding: 5px 0; color: #dcceba; }
-.master button:hover { color: var(--primary); }
+.master button:hover, .master .bus-active, .master button[aria-expanded=true] { color: var(--primary); }
+.master button[aria-expanded=true] { background: var(--color-accent); }
 .master svg { width: 19px; height: 19px; }
+.master [data-slot=button] svg { width: 16px; height: 16px; }
+.bus-editor h2 { font-size: 16px; }
+.bus-editor [aria-pressed] { width: 57px; }
+.bus-editor [aria-pressed=true] { color: var(--primary); border-color: #9b7b53; background: #e7c28512; }
+.bus-scale { height: 4px; margin-top: 6px; background: var(--color-muted); }
+.bus-scale div { height: 100%; background: var(--primary); }
+.bus-controls .text-sm { font-size: 13px; }
+.bus-controls:has([data-disabled]) .text-sm { color: var(--quiet); }
+.bus-controls [data-disabled] { cursor: default; }
+@media (max-width: 390px) {
+  .bus-editor { padding: 12px; gap: 8px; }
+  .bus-editor section { padding-top: 8px; }
+  .bus-controls { column-gap: 12px; }
+  .bus-controls .text-sm { font-size: 12px; }
+}
+@media (max-width: 355px) {
+  .bus-controls .text-sm { flex-direction: column; }
+}
 
 /* Generator */
 .generator { padding: 15px var(--padding) 20px; display: flex; flex-direction: column; }
@@ -370,7 +390,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .player-buttons .play { margin-right: 5px; width: 40px; height: 40px; }
   .song-settings { padding: 0; }
   .song-settings button { gap: 5px; font-size: 12px; padding-inline: 4px; }
-  .master { width: 15%; margin-left: 3px; gap: 8px; }
+  .master { width: 21%; margin-left: 3px; gap: 6px; }
 }
 @media (max-height: 850px) and (min-width: 961px) {
   .topbar { height: 64px; }
@@ -387,7 +407,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .song-settings button { gap: 3px; }
   .player-buttons button { width: 32px; }
   .player-buttons .play { width: 36px; height: 36px; }
-  .master { width: 13%; }
+  .master { width: 19%; }
   .workspace { grid-template-columns: minmax(0, 1fr) 335px; }
   .arrangement { --left: 242px; --right: 145px; }
   .track-label { padding-right: 14px; }
@@ -400,7 +420,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .display { min-height: 240px; }
   .dials { grid-template-columns: repeat(6, 1fr); margin: 10px -1% 18px; }
   .generator { padding-block: 12px 18px; }
-  .master { width: 18%; }
+  .master { width: 23%; }
   .song-settings button { font-size: 13px; gap: 6px; }
   .player-buttons { gap: 5px; }
   .player-buttons .play { width: 40px; height: 40px; }
@@ -420,7 +440,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .history { gap: 0; }
   .song-settings button { font-size: 12px; gap: 3px; }
   .player-buttons { gap: 1px; }
-  .master { width: 14%; }
+  .master { width: 19%; }
   .transport { gap: 7px; }
   .dial-label { font-size: 11px; letter-spacing: .06em; }
   .dial-control { width: 57px; }
@@ -458,7 +478,7 @@ footer { gap: 10px; font-size: 12px; color: var(--quiet); height: clamp(40px, 5.
   .seed { margin-top: 1px; font-size: 10px; }
   .position { font-size: 11px; bottom: 6px; gap: 11px; }
   .transport { flex-wrap: wrap; padding: 12px 16px 6px; gap: 9px; }
-  .master { width: 35%; }
+  .master { width: 44%; }
   .player-buttons { gap: 7px; }
   .song-settings { width: 100%; flex: auto; order: 3; border: 0; border-top: 1px solid var(--color-border); justify-content: space-between; height: 39px; padding-top: 5px; }
   .song-settings button { gap: 4px; padding: 0; }

@@ -54,6 +54,15 @@ Open **Analog** in the Generator header to switch between **Analog** and **Origi
 
 The four sliders affect held notes and are saved with the song. **Reset sliders** keeps the current bank and track assignments.
 
+## Shape the master bus
+
+Open the **sliders icon beside the master volume** to adjust the full mix during playback. Both stages start on. Toggle either one to compare, or use **Reset** to restore both stages without moving the volume fader.
+
+- The **Compressor** softens loud passages with a gentle knee around −21 dB RMS and a 2:1 ratio. The 25 ms attack lets drum hits through, and the 200 ms release lets the gain recover between beats. Lower the threshold for more compression and watch **Reduction**.
+- The **Loudness optimiser** follows the average level over several seconds. **Auto gain** moves up to 6 dB in either direction toward −18 dB RMS and holds steady in quiet gaps. The master fader comes next, so turning it down still works. **Limiting** shows how much the lookahead limiter takes off peaks to stay below the −1 dBFS sample ceiling before encoding.
+
+Library snapshots save these controls. Older snapshots open with both stages off. Generating a new song keeps your choices and supplies the defaults for snapshots without master settings.
+
 ## Export to a DAW
 
 All formats use the complete arrangement, regardless of playback position or loop mode.
@@ -61,10 +70,10 @@ All formats use the complete arrangement, regardless of playback position or loo
 | Format | Contents |
 | --- | --- |
 | Multitrack MIDI | Standard MIDI format 1 at 960 ticks per quarter note. The conductor track carries tempo, time signature and section markers. Six named instrument tracks include drums on channel 10. Program changes suggest similar General MIDI instruments. Use the WAVs for the synth sounds and filter sweeps. |
-| Full mix | Stereo MP3 at 320 kbps, 44.1 kHz. Includes the current effects, mute, solo and mix settings. |
-| Individual stems | One stereo 24-bit PCM WAV at 44.1 kHz or a ZIP of all six. Each track renders in isolation with its level, pan, effects and master gain. Mute and solo are ignored. |
+| Full mix | Stereo MP3 at 320 kbps, 44.1 kHz. Includes the current effects, mute, solo and master bus settings. |
+| Individual stems | One stereo 24-bit PCM WAV at 44.1 kHz or a ZIP of all six. Each track renders in isolation with its level, pan, effects and master gain. Stems ignore mute and solo and bypass the compressor and loudness optimiser. |
 
-Line up every WAV at the start of bar one. Audio includes a three-second effects tail. The master soft limiter can make a very loud mix differ slightly from the sum of the stems. A stem at zero activity or volume is silent. The export panel estimates audio size and supports cancellation. Long WAV sets can require several hundred megabytes of local memory.
+Line up every WAV at the start of bar one. Audio includes a three-second effects tail. To compare the summed stems with playback, switch off both master stages. The final soft limiter can still round off very loud peaks. A stem at zero activity or volume is silent. The export panel estimates audio size and supports cancellation. Long WAV sets can require several hundred megabytes of local memory.
 
 ## Extend the instrument
 

@@ -1,5 +1,6 @@
 import { trackIds, type Song, type TrackId } from '../music/types'
 import { resolveVoice } from '../music/voices'
+import { prepareMaster } from './master'
 import { createRack, type Rack } from './rack'
 import { schedule } from './schedule'
 
@@ -67,7 +68,7 @@ export class Player {
     this.position = beat >= song.totalBeats ? 0 : Math.max(0, beat)
     const request = this.request
     const ctx = this.context ??= new AudioContext()
-    await ctx.resume()
+    await Promise.all([ctx.resume(), prepareMaster(ctx)])
     // A stop during the browser's audio unlock must win.
     if (request === this.request) this.begin(this.song, this.position)
   }
@@ -149,6 +150,10 @@ export class Player {
 
   getLevels(): [number, number] {
     return this.meters?.levels() ?? [0, 0]
+  }
+
+  getMasterLevels() {
+    return this.rack?.masterLevels
   }
 
   readSpectrum(bands: Float32Array<ArrayBuffer>): void {

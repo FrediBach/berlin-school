@@ -6,6 +6,7 @@ import { Input } from './ui/input'
 import { Slider } from './ui/slider'
 import { Hint, Choice } from './Controls'
 import { SignalLandscape } from './SignalLandscape'
+import { MasterBus } from './MasterBus'
 import { nameFor, type EditSettings, type Project } from '@/hooks/useProject'
 import { scales } from '@/music/types'
 import { clamp, roots, time } from '@/lib/utils'
@@ -117,7 +118,7 @@ const Master = memo(function Master({ value, update }: { value: number; update: 
   const previous = useRef(80)
   const change = (master: number) => update({ master }, 'master')
   return (
-    <div className="master">
+    <>
       <Hint label={value ? 'Mute master' : 'Unmute master'}>
         <button aria-label={value ? 'Mute master' : 'Unmute master'}
           onClick={() => {
@@ -129,7 +130,7 @@ const Master = memo(function Master({ value, update }: { value: number; update: 
       </Hint>
       <Slider className="fader" aria-label="Master volume" value={[value]}
         onValueChange={([v]) => change(v)} aria-valuetext={value + '%'} />
-    </div>
+    </>
   )
 })
 
@@ -167,7 +168,10 @@ export function Deck(props: Props) {
           </Hint>
         </div>
         <SettingsBar settings={settings} update={update} />
-        <Master value={settings.master} update={update} />
+        <div className="master">
+          <Master value={settings.master} update={update} />
+          <MasterBus settings={settings.masterBus} update={update} levels={transport.masterLevels} />
+        </div>
       </div>
     </section>
   )

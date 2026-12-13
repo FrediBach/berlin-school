@@ -2,6 +2,7 @@ import { isAudible, trackIds, type Settings, type SynthSettings, type TrackId } 
 import { isAnalog, resolveVoice, synthSettings } from '../music/voices'
 import type { SynthListener } from './analog'
 import { createEnsemble } from './ensemble'
+import { createMaster } from './master'
 import { noiseBuffer } from './voices'
 
 const sends: Record<TrackId, [echo: number, room: number]> = {
@@ -36,8 +37,7 @@ function send(input: AudioNode, destination: AudioNode, amount: number) {
   input.connect(gain).connect(destination)
 }
 
-// Linear at regular levels so summing stems reproduces the mix. Round off peaks
-// when several hot channels coincide, with a little headroom for MP3 encoding.
+// Keep the original safety curve on every output, including stems and bypass.
 const saturation = Float32Array.from({ length: 2049 }, (_, i) => {
   const x = i / 1024 - 1
   const excess = Math.abs(x) - 0.82
@@ -46,13 +46,13 @@ const saturation = Float32Array.from({ length: 2049 }, (_, i) => {
 
 export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: TrackId) {
   const noise = noiseBuffer(ctx, 1)
-  const master = ctx.createGain()
-  const tone = ctx.createBiquadFilter()
-  tone.Q.value = -3
+  const master = ctx.createBiquadFilter()
+  master.Q.value = -3
+  const bus = createMaster(ctx, initial, !!stem)
   const limiter = ctx.createWaveShaper()
   limiter.curve = saturation
   const output = ctx.createGain()
-  master.connect(tone).connect(limiter).connect(output).connect(ctx.destination)
+  master.connect(bus.node).connect(limiter).connect(output).connect(ctx.destination)
 
   const echo = ctx.createDelay(1)
   // Keep the feedback line stereo even before the first instrument enters.
@@ -105,11 +105,11 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
       listeners?.forEach(apply => apply(synth))
       previousSynth = synth
     }
-    set(tone.frequency, 750 * 22 ** (settings.brightness / 100))
+    set(master.frequency, 750 * 22 ** (settings.brightness / 100))
     set(echo.delayTime, (60 / settings.bpm) * 0.75)
     set(echoLevel.gain, settings.delay / 100)
     set(roomLevel.gain, (settings.reverb / 100) * Math.sqrt(18 / ctx.sampleRate))
-    set(master.gain, 1.6 * (settings.master / 100) ** 1.5)
+    if (smooth) bus.update?.(settings)
   }
   update(initial, false)
 
@@ -137,10 +137,13 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
     ensemble?.disconnect()
     damping.disconnect()
     room.disconnect()
+    bus.dispose?.()
+    bus.node.disconnect()
     output.disconnect()
   }
 
-  return { channels, noise, output, listeners, update, releaseVoices, fade, disconnect }
+  return { channels, noise, output, listeners, update, releaseVoices, fade, disconnect,
+    masterLevels: bus.levels, latency: bus.latency }
 }
 
 export type Rack = ReturnType<typeof createRack>

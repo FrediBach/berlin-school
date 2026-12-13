@@ -79,7 +79,8 @@ export function useTransport(song: Song) {
     }
   }
 
-  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, error, levels, readSpectrum }
+  const masterLevels = playing ? player.current?.getMasterLevels() : undefined
+  return { playing, beat, seek, toggle, pause, stop, loop, setLoop, error, levels, masterLevels, readSpectrum }
 }
 
 export type Transport = ReturnType<typeof useTransport>

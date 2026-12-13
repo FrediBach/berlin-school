@@ -1,5 +1,12 @@
 import { defaultSynth } from './voices'
-import type { Settings, TrackSettings } from './types'
+import type { MasterBusSettings, Settings, TrackSettings } from './types'
+
+export const defaultMasterBus: MasterBusSettings = {
+  compressor: true, threshold: -21, ratio: 2, attack: 25, release: 200,
+  optimiser: true, target: -18, ceiling: -1,
+}
+
+export const bypassedMasterBus = { ...defaultMasterBus, compressor: false, optimiser: false }
 
 function track(volume: number, pan: number, steps: number): TrackSettings {
   return { voice: 'Auto', volume, pan, steps, pattern: 1, mute: false, solo: false, octave: 0, direction: 'Forward', activity: 50 }
@@ -9,6 +16,7 @@ export function defaultSettings(): Settings {
   return {
     version: 3,
     synth: { ...defaultSynth },
+    masterBus: { ...defaultMasterBus },
     leadStyle: 'Auto',
     soundSeed: null,
     seed: 481516,

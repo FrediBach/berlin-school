@@ -32,8 +32,20 @@ export interface SynthSettings {
   ensemble: number
 }
 
+export interface MasterBusSettings {
+  compressor: boolean
+  threshold: number // dB RMS
+  ratio: number
+  attack: number // ms
+  release: number // ms
+  optimiser: boolean
+  target: number // dB RMS before the master volume
+  ceiling: number // dBFS after the master volume
+}
+
 export interface Settings {
   synth?: SynthSettings // Older snapshots use the original voices.
+  masterBus?: MasterBusSettings // Older mixes bypass both stages.
   version: 1 | 2 | 3
   leadStyle: 'Auto' | Style
   soundSeed: number | null // null follows the song seed

@@ -1,4 +1,5 @@
 import { composeTrack } from './compose'
+import { defaultMasterBus } from './defaults'
 import { stream } from './random'
 import { grooveIndex } from './sequence'
 import { resolveStyle } from './styles'
@@ -6,7 +7,11 @@ import { patternCount, trackIds, type Settings, type Song, type TrackId } from '
 import { defaultSynth, resolveVoice, voiceRange } from './voices'
 
 export function withSongSeed(settings: Settings, seed: number): Settings {
-  return { ...settings, seed, version: 3, soundSeed: null, synth: settings.synth ?? { ...defaultSynth } }
+  return {
+    ...settings, seed, version: 3, soundSeed: null,
+    synth: settings.synth ?? { ...defaultSynth },
+    masterBus: settings.masterBus ?? { ...defaultMasterBus },
+  }
 }
 
 // The seed still completely determines the result. Only the Generate buttons

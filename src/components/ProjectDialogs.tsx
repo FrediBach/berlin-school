@@ -86,7 +86,8 @@ export function ExportDialog({ song, title, close }: { song: Song; title: string
         </div>}
         <p className="text-sm text-muted-foreground">
           {format === 'midi' ? 'All tracks are included. Assign instruments in your DAW to play the notes.'
-            : (format === 'stems' ? 'Stems ignore mute and solo.' : 'Uses the current mix, including mute and solo.') +
+            : (format === 'stems' ? 'Stems keep master volume but bypass compression, loudness processing, mute and solo.'
+              : 'Includes master bus processing, mute and solo.') +
               ' Adds 3 seconds for effect tails. About ' + mb + ' MB.'}
         </p>
         {busy ? (

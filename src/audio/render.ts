@@ -1,4 +1,5 @@
 import type { Song, TrackId } from '../music/types'
+import { prepareMaster } from './master'
 import { createRack } from './rack'
 import { schedule } from './schedule'
 
@@ -16,6 +17,10 @@ export async function renderAudio(
   const length = song.totalBeats / bps + TAIL
   const frames = Math.ceil(length * SAMPLE_RATE)
   const ctx = new OfflineAudioContext(2, frames, SAMPLE_RATE)
+  if (!stem && (song.settings.masterBus?.compressor || song.settings.masterBus?.optimiser)) {
+    await prepareMaster(ctx)
+    signal?.throwIfAborted()
+  }
   const rack = createRack(ctx, song.settings, stem)
   rack.fade(length - 0.4, 0.4)
 
@@ -42,6 +47,13 @@ export async function renderAudio(
   try {
     const [buffer] = await Promise.all([ctx.startRendering(), ...batches])
     signal?.throwIfAborted()
+    // Align the full mix with beat zero in the stems and MIDI. The last few
+    // milliseconds are already faded out in the three-second effects tail.
+    if (rack.latency) {
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        buffer.getChannelData(ch).copyWithin(0, rack.latency).fill(0, -rack.latency)
+      }
+    }
     onProgress?.(1)
     return buffer
   } finally {
