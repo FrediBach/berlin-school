@@ -1,0 +1,54 @@
+export const trackIds = ['pulse', 'counter', 'bass', 'pads', 'lead', 'drums'] as const
+export type TrackId = (typeof trackIds)[number]
+export const scales = ['Minor', 'Major', 'Dorian', 'Phrygian', 'Mixolydian', 'Pentatonic', 'Harmonic minor'] as const
+export type Scale = (typeof scales)[number]
+export const directions = ['Forward', 'Reverse', 'Pendulum', 'Random'] as const
+export type Direction = (typeof directions)[number]
+
+export interface TrackSettings {
+  volume: number // 0..100
+  mute: boolean
+  solo: boolean
+  pan: number // -100..100
+  // Composition parameters
+  pattern: number // per-track pattern number, starts at 1
+  octave: number // -1, 0, 1 (pitched tracks)
+  steps: number // 3..16 motif length for pulse, counter, bass, drums
+  direction: Direction // pulse, counter, bass
+  activity: number // 0..100 relative to default 50
+}
+
+export interface Settings {
+  seed: number // positive integer
+  bpm: number
+  root: number // C=0
+  scale: Scale
+  bars: number // 8, 16, 32, 64, 96, 128
+  // 0..100
+  density: number
+  variation: number
+  swing: number
+  brightness: number
+  delay: number
+  reverb: number
+  master: number
+  tracks: Record<TrackId, TrackSettings>
+}
+
+export interface Note {
+  beat: number // start from 0 in quarter notes
+  duration: number // in beats
+  midi: number // drums use GM
+  velocity: number // 0..1
+}
+
+export interface Song {
+  settings: Settings
+  notes: Record<TrackId, Note[]> // sorted ascending by beat
+  totalBeats: number // 4/4
+}
+
+export function isAudible(settings: Settings, id: TrackId) {
+  const tracks = settings.tracks
+  return !tracks[id].mute && (tracks[id].solo || !trackIds.some(key => tracks[key].solo))
+}

@@ -1,0 +1,254 @@
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, Drum, Layers, Maximize, Minus, Plus, SlidersHorizontal, Waves } from 'lucide-react'
+import { Slider } from './ui/slider'
+import { Button } from './ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Choice, Hint, Parameter } from './Controls'
+import { directions, isAudible, trackIds, type Note, type Song, type TrackId, type TrackSettings } from '@/music/types'
+import { defaultSettings } from '@/music/defaults'
+import type { EditTrack } from '@/hooks/useProject'
+import { clamp } from '@/lib/utils'
+
+function PulseIcon() {
+  return <svg viewBox="0 0 24 24"><path d="M1 17h4V6h6v11h6V6h6" /></svg>
+}
+
+function LeadIcon() {
+  return <svg viewBox="0 0 24 24"><path d="m1 17 10-11v11L22 6v11" /></svg>
+}
+
+const tracks = {
+  pulse:   { name: 'Pulse',   color: '#beed5d', icon: PulseIcon, description: 'Sixteenth-note analog sequencer' },
+  counter: { name: 'Counter', color: '#58d6bd', icon: ChartNoAxesColumn, description: 'Interlocking second sequence' },
+  bass:    { name: 'Bass',    color: '#75b5ff', icon: Waves, description: 'Eighth-note bass ostinato' },
+  pads:    { name: 'Pads',    color: '#b59afb', icon: Layers, description: 'Sustained, shifting chords' },
+  lead:    { name: 'Lead',    color: '#eb99c3', icon: LeadIcon, description: 'Melodic synth phrases' },
+  drums:   { name: 'Drums',   color: '#f6ad6d', icon: Drum, description: 'Electronic kick, snare and hats' },
+}
+
+type TrackProps = { id: TrackId; track: TrackSettings; edit: EditTrack }
+
+function TrackEditor({ id, track, edit }: TrackProps) {
+  const { name, description } = tracks[id]
+  const sequenced = id !== 'pads' && id !== 'lead'
+  const { pan, activity, steps, octave, volume, direction, pattern } = track
+  return (
+    <PopoverContent aria-label={name + ' settings'} className="track-editor grid gap-3" align="end" sideOffset={8}>
+      <div className="flex justify-between items-center">
+        <h3 className="font-medium">{name}</h3>
+        <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={() => edit(id, defaultSettings().tracks[id])}>Reset track</Button>
+      </div>
+      <p className="-mt-2 mb-1 text-muted-foreground text-xs">{description}</p>
+      <div className="setting-row">
+        {id === 'pads' ? 'Voicing' : 'Pattern'}
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon-sm" aria-label={'Previous ' + name + ' pattern'}
+            onClick={() => edit(id, { pattern: pattern - 1 })} disabled={pattern === 1}><ChevronLeft /></Button>
+          <span className="font-mono w-9 text-center">{String(pattern).padStart(2, '0')}</span>
+          <Button variant="outline" size="icon-sm" aria-label={'Next ' + name + ' pattern'}
+            onClick={() => edit(id, { pattern: pattern + 1 })} disabled={pattern === 999}><ChevronRight /></Button>
+        </div>
+      </div>
+      <Parameter label="Activity" value={activity} onChange={v => edit(id, { activity: v }, 'activity')} />
+      {sequenced && <Parameter label="Steps" value={steps} min={3} max={16} display={String(steps)}
+        onChange={v => edit(id, { steps: v }, 'steps')} />}
+      {sequenced && id !== 'drums' && <div className="setting-row">
+        Direction <Choice label="Direction" value={direction} items={directions} onChange={v => edit(id, { direction: v })} />
+      </div>}
+      {id !== 'drums' && <div className="setting-row">
+        Octave <Choice label="Octave" items={[-1, 0, 1]} value={octave} render={v => v > 0 ? '+1' : v} onChange={v => edit(id, { octave: v })} />
+      </div>}
+      <div className="border-t pt-3">
+        <Parameter label="Volume" value={volume} onChange={v => edit(id, { volume: v }, 'volume')} />
+      </div>
+      <Parameter label="Pan" min={-100} value={pan} display={pan ? Math.abs(pan) + (pan < 0 ? ' L' : ' R') : 'Center'}
+        onChange={v => edit(id, { pan: v }, 'pan')} />
+    </PopoverContent>
+  )
+}
+
+function Lane({ id, track, edit }: TrackProps) {
+  const { icon: Icon, name, color } = tracks[id]
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="lane" style={{ '--lane': color } as CSSProperties}>
+      <Popover open={open} onOpenChange={setOpen}>
+        <div className="track-label">
+          <button className="instrument" onClick={() => setOpen(!open)} aria-label={'Edit ' + name} aria-expanded={open}>
+            <Icon /><span>{name}</span>
+          </button>
+          <div className="mix-switches">
+            {(['mute', 'solo'] as const).map(mode => {
+              const label = (mode === 'mute' ? 'Mute ' : 'Solo ') + name
+              return <Hint key={mode} label={label}>
+                <button className={mode} aria-label={label} aria-pressed={track[mode]}
+                  onClick={() => edit(id, { [mode]: !track[mode] })}>
+                  {mode === 'mute' ? 'M' : 'S'}
+                </button>
+              </Hint>
+            })}
+          </div>
+        </div>
+        <div className="track-mix">
+          <Slider className="fader" value={[track.volume]} aria-label={name + ' volume'}
+            aria-valuetext={track.volume + '%'} onValueChange={([v]) => edit(id, { volume: v }, 'volume')} />
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={name + ' settings'}><SlidersHorizontal /></Button>
+          </PopoverTrigger>
+        </div>
+        <TrackEditor id={id} track={track} edit={edit} />
+      </Popover>
+    </div>
+  )
+}
+
+// The lanes use the generated notes directly. Leave a short gap at each
+// articulation, even at a scale where a sixteenth note is only one pixel.
+function roll(ctx: CanvasRenderingContext2D, notes: Note[], width: number, height: number, beats: number, color: string) {
+  if (!notes.length) return
+  const pitches = notes.map(note => note.midi)
+  const low = Math.min(...pitches)
+  const range = Math.max(1, Math.max(...pitches) - low)
+  ctx.fillStyle = color
+  for (const note of notes) {
+    const x = note.beat * width / beats
+    const y = (height - 3) * (1 - (note.midi - low) / range)
+    ctx.globalAlpha = Math.min(1, note.velocity * .7 + .5)
+    ctx.fillRect(x, y, Math.max(2.4, note.duration * width / beats - .6), 2.5)
+  }
+}
+
+const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = ref.current!
+    const draw = () => {
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const w = canvas.clientWidth
+      const h = canvas.clientHeight
+      const ratio = Math.min(2, 15000 / Math.max(w, 1))
+      canvas.width = Math.round(w * ratio)
+      canvas.height = Math.round(h * ratio)
+      ctx.scale(ratio, ratio)
+      const laneHeight = h / trackIds.length
+      const { bars } = song.settings
+      const sections = Math.max(1, bars / (bars > 32 ? 8 : 4))
+      for (const [index, id] of trackIds.entries()) {
+        const { color } = tracks[id]
+        ctx.save()
+        ctx.translate(0, laneHeight * index)
+        ctx.fillStyle = '#2c2d2e'
+        ctx.fillRect(0, 0, w, .7)
+        const inactive = !isAudible(song.settings, id) || !song.settings.tracks[id].volume
+        ctx.fillStyle = color
+        ctx.globalAlpha = inactive ? .022 : .085
+        const cell = w / sections
+        for (let i = 0; i < sections; i++) {
+          ctx.beginPath()
+          ctx.roundRect(i * cell + 1, 5, cell - 2, laneHeight - 10, 3)
+          ctx.fill()
+        }
+        const pad = Math.max(9, laneHeight * .22)
+        ctx.translate(0, pad)
+        roll(ctx, song.notes[id], w, laneHeight - 2 * pad, song.totalBeats, inactive ? '#454547' : color)
+        ctx.restore()
+      }
+    }
+    const observer = new ResizeObserver(draw)
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [song, zoom])
+  return <canvas ref={ref} className="piano-roll" aria-hidden />
+})
+
+interface ArrangementProps {
+  song: Song
+  edit: EditTrack
+  beat: number
+  seek: (beat: number) => void
+  playing: boolean
+}
+
+const Lanes = memo(function Lanes({ song, edit }: Pick<ArrangementProps, 'song' | 'edit'>) {
+  return trackIds.map(id => <Lane key={id} track={song.settings.tracks[id]} id={id} edit={edit} />)
+})
+
+export function Arrangement({ song, edit, beat, seek, playing }: ArrangementProps) {
+  const [zoom, setZoom] = useState(1)
+  const scroll = useRef<HTMLDivElement>(null)
+  const { bars } = song.settings
+  const progress = beat / song.totalBeats
+  const bar = Math.min(bars, 1 + Math.floor(beat / 4))
+  const division = Math.max(1, Math.round(bars / 16 / zoom))
+  const labels = Array.from({ length: Math.ceil(bars / division) }, (_, i) => division * i)
+
+  useEffect(() => {
+    const el = scroll.current
+    if (!el || !playing || zoom === 1) return
+    const x = progress * el.scrollWidth
+    if (x - el.scrollLeft >= el.clientWidth || x < el.scrollLeft) {
+      el.scrollLeft = x - 5
+    }
+  }, [progress, playing, zoom])
+
+  function zoomTo(next: number) {
+    setZoom(next)
+    const node = scroll.current!
+    requestAnimationFrame(() => {
+      node.scrollLeft = (progress * next - .25) * node.clientWidth
+    })
+  }
+
+  function scrubPosition(el: HTMLDivElement, clientX: number) {
+    const { left, width } = el.getBoundingClientRect()
+    seek(clamp((clientX - left) / width, 0, 1) * song.totalBeats)
+  }
+
+  return (
+    <section className="panel arrangement" aria-label="Arrangement">
+      <div className="section-heading">
+        <div className="flex items-center gap-4">
+          <h2>Arrangement</h2>
+          <span className="bar-count">BAR <b>{String(bar).padStart(2, '0')}</b> / {bars}</span>
+        </div>
+        <div className="zoom">
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" disabled={zoom === 1} onClick={() => zoomTo(zoom / 2)}><Minus /></Button>
+          <Slider className="fader" aria-label="Timeline zoom" min={0} max={3} value={[Math.log2(zoom)]}
+            onValueChange={([n]) => zoomTo(2 ** n)} aria-valuetext={zoom + '×'} />
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" disabled={zoom === 8} onClick={() => zoomTo(zoom * 2)}><Plus /></Button>
+          <Hint label="Fit entire song">
+            <Button variant="ghost" size="icon-sm" aria-label="Fit entire song" onClick={() => zoomTo(1)}><Maximize /></Button>
+          </Hint>
+        </div>
+      </div>
+      <div className="tracks">
+        <Lanes song={song} edit={edit} />
+        <div className="timeline" ref={scroll}>
+          <div className="score" style={{ width: zoom * 100 + '%' }}
+            onPointerDown={e => {
+              if (e.button !== 0 || e.pointerType === 'touch') return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              scrubPosition(e.currentTarget, e.clientX)
+            }}
+            onPointerUp={e => {
+              if (e.pointerType === 'touch') scrubPosition(e.currentTarget, e.clientX)
+            }}
+            onPointerMove={e => {
+              if (e.pointerType !== 'touch' && e.currentTarget.hasPointerCapture(e.pointerId)) scrubPosition(e.currentTarget, e.clientX)
+            }}
+          >
+            <div className="ruler">
+              {labels.map((n, i) => <span key={n} className={i % 4 ? (i % 2 ? 'minor' : 'half') : ''}
+                style={{ left: n * 100 / bars + '%' }}>{n + 1}</span>)}
+            </div>
+            <PianoRoll song={song} zoom={zoom} />
+            <div className="playhead" style={{ left: progress * 100 + '%' }} />
+          </div>
+        </div>
+      </div>
+      <div className="sr-only" aria-live="polite">{playing ? 'Playing' : 'Stopped'}</div>
+      <div className="sr-only">Click the timeline to seek.</div>
+    </section>
+  )
+}

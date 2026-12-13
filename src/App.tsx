@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
+import { Download, Folder, Redo2, Undo2 } from 'lucide-react'
+import { TooltipProvider } from './components/ui/tooltip'
+import { Button } from './components/ui/button'
+import { Hint } from './components/Controls'
+import { Arrangement } from './components/Arrangement'
+import { Deck } from './components/Deck'
+import { Generator } from './components/Generator'
+import { ExportDialog, LibraryDialog } from './components/ProjectDialogs'
+import { freshSeed, nameFor, useProject } from './hooks/useProject'
+import { useTransport } from './hooks/useTransport'
+
+export function App() {
+  const session = useProject()
+  const { project, song, update, updateTrack, editProject, undo, redo, canUndo, canRedo, savedIndex } = session
+  const transport = useTransport(song)
+  const [dialog, setDialog] = useState<'library' | 'export' | null>(null)
+  const [storageError, setStorageError] = useState(false)
+
+  const { seek } = transport
+  const generate = useCallback(() => {
+    const seed = freshSeed(project.title)
+    editProject(nameFor(seed), seed)
+    seek(0)
+  }, [project.title, editProject, seek])
+
+  function save() {
+    if (savedIndex !== -1) setDialog('library')
+    else setStorageError(!session.save())
+  }
+
+  const key = useEffectEvent((e: KeyboardEvent) => {
+    if (dialog || e.defaultPrevented || e.repeat || e.altKey ||
+      (e.target instanceof Element && e.target.closest('input,select,textarea,[role="dialog"],[role="listbox"]'))) return
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key.toLowerCase() !== 'z') return
+      e.preventDefault()
+      if (e.shiftKey) redo()
+      else undo()
+    } else if (e.code === 'Space' && !(e.target instanceof Element && e.target.matches('button:focus-visible'))) {
+      e.preventDefault()
+      void transport.toggle()
+    } else if (e.key === 'g') generate()
+  })
+
+  useEffect(() => {
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+
+  const close = () => setDialog(null)
+  const [left, right] = transport.playing ? transport.levels.current : [0, 0]
+  return (
+    <TooltipProvider delayDuration={450}>
+      <header>
+        <div className="shell topbar">
+          <div className="brand"><img alt="" src="/mark.svg" />KLANGWERK</div>
+          <div className="byline">Berlin School Generator</div>
+          <div className="history">
+            <Hint label="Undo"><Button aria-label="Undo" size="icon-sm" variant="ghost" disabled={!canUndo} onClick={undo}><Undo2 /></Button></Hint>
+            <Hint label="Redo"><Button aria-label="Redo" size="icon-sm" variant="ghost" disabled={!canRedo} onClick={redo}><Redo2 /></Button></Hint>
+          </div>
+          <Button variant="outline" className="library" aria-label="Library" onClick={() => setDialog('library')}><Folder /> <span>Library</span></Button>
+          <Button className="export" onClick={() => setDialog('export')}><Download /> Export</Button>
+        </div>
+      </header>
+      <main className="shell">
+        {(storageError || transport.error) && <div role="alert" className="mb-3 text-sm text-orange-300">
+          {transport.error || 'Your browser could not save changes to the library. Check available storage.'}
+        </div>}
+        <div className="workspace">
+          <Deck project={project} edit={editProject} saved={savedIndex !== -1} bookmark={save}
+            update={update} transport={transport} />
+          <Generator settings={project.settings} update={update} generate={generate} />
+        </div>
+        <Arrangement song={song} edit={updateTrack} beat={transport.beat} seek={transport.seek} playing={transport.playing} />
+        <footer>
+          <div className="meter" aria-hidden>
+            {[left, right].map((level, i) => <div key={i}><span style={{ width: Math.sqrt(level) * 100 + '%' }} /></div>)}
+          </div>
+          <span>Master</span>
+          <div className="shortcuts"><kbd>Space</kbd> Play / pause <kbd>G</kbd> Generate</div>
+        </footer>
+      </main>
+      {dialog === 'export' && <ExportDialog song={song} title={project.title} close={close} />}
+      {dialog === 'library' && <LibraryDialog library={session.library} close={close} save={save}
+        saved={savedIndex !== -1} remove={index => setStorageError(!session.remove(index))}
+        load={p => { transport.stop(); session.load(p); close() }} />}
+    </TooltipProvider>
+  )
+}
