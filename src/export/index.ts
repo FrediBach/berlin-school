@@ -9,13 +9,17 @@ type Progress = (progress: number, message: string) => void
 
 function download(blob: Blob, name: string) {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
+  const url = URL.createObjectURL(blob)
+  link.href = url
   link.download = name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  // Allow time for the browser to start consuming a large archive.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  try {
+    document.body.append(link)
+    link.click()
+  } finally {
+    link.remove()
+    // Allow time for the browser to start consuming a large archive.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
 }
 
 async function mix(song: Song, signal: AbortSignal, report: Progress) {
@@ -26,7 +30,7 @@ async function mix(song: Song, signal: AbortSignal, report: Progress) {
 async function stems(song: Song, signal: AbortSignal, report: Progress) {
   const archive = new StemArchive()
   // Render sequentially, retaining only one uncompressed audio buffer at a time.
-  for (const [index, id] of trackIds.entries()) {
+  async function appendTrack(id: TrackId, index: number) {
     signal.throwIfAborted()
     const name = trackName(id)
     const label = `${name} · ${index + 1}/${trackIds.length}`
@@ -36,6 +40,11 @@ async function stems(song: Song, signal: AbortSignal, report: Progress) {
     await archive.append(file, audio, signal, p =>
       report((index + 0.9 + p * 0.1) / trackIds.length, `Packing ${label}`))
   }
+  let pending = Promise.resolve()
+  trackIds.forEach((id, index) => {
+    pending = pending.then(() => appendTrack(id, index))
+  })
+  await pending
   return archive.finish()
 }
 

@@ -95,6 +95,9 @@ const Dial = memo(function Dial({ id, value, update }: { id: KnobId; value: numb
             event.currentTarget.setPointerCapture(event.pointerId)
             start.current = { x: event.clientX, y: event.clientY, value }
           }}
+          onPointerCancel={event => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+          }}
           onPointerUp={event => {
             // A tap on the outer scale jumps to that position. A drag uses
             // relative movement, so a finger can start anywhere on the dial.

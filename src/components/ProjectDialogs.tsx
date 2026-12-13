@@ -17,6 +17,18 @@ const formats = {
 }
 const ids = Object.keys(formats) as ExportFormat[]
 
+function exportDetails(song: Song, format: ExportFormat, stem: TrackId | 'all') {
+  const { settings } = song
+  const seconds = song.totalBeats * 60 / settings.bpm
+  const single = format === 'stems' && stem !== 'all' ? stem : undefined
+  const included = single ? [single] : trackIds
+  const bytesPerSecond = format === 'mp3' ? 320000 / 8 : 44100 * 2 * 3 * included.length
+  const mb = Math.ceil((seconds + 3) * bytesPerSecond / 1e6)
+  const silent = format !== 'midi' && (settings.master === 0 || included.every(id => !song.notes[id].length ||
+    settings.tracks[id].volume === 0 || (format === 'mp3' && !isAudible(settings, id))))
+  return { seconds, single, mb, silent }
+}
+
 export function ExportDialog({ song, title, close }: { song: Song; title: string; close: () => void }) {
   const [format, setFormat] = useState<ExportFormat>('midi')
   const [stem, setStem] = useState<TrackId | 'all'>('all')
@@ -26,13 +38,7 @@ export function ExportDialog({ song, title, close }: { song: Song; title: string
   const [error, setError] = useState('')
   const current = useRef<AbortController | null>(null)
   const { settings } = song
-  const seconds = song.totalBeats * 60 / settings.bpm
-  const single = format === 'stems' && stem !== 'all' ? stem : undefined
-  const included = single ? [single] : trackIds
-  const bytesPerSecond = format === 'mp3' ? 320000 / 8 : 44100 * 2 * 3 * included.length
-  const mb = Math.ceil((seconds + 3) * bytesPerSecond / 1e6)
-  const silent = format !== 'midi' && (settings.master === 0 || included.every(id => !song.notes[id].length ||
-    settings.tracks[id].volume === 0 || (format === 'mp3' && !isAudible(settings, id))))
+  const { seconds, single, mb, silent } = exportDetails(song, format, stem)
 
   async function download() {
     const controller = new AbortController()
@@ -109,7 +115,7 @@ export function ExportDialog({ song, title, close }: { song: Song; title: string
 }
 
 export function LibraryDialog({ library, load, remove, close, save, saved }: {
-  library: Project[]; load: (p: Project) => void; remove: (index: number) => void; close: () => void; save: () => void; saved: boolean
+  library: { key: string; project: Project }[]; load: (p: Project) => void; remove: (index: number) => void; close: () => void; save: () => void; saved: boolean
 }) {
   const [removing, setRemoving] = useState(-1)
   return (
@@ -123,9 +129,9 @@ export function LibraryDialog({ library, load, remove, close, save, saved }: {
           <Heart fill={saved ? 'currentColor' : 'none'} />{saved ? 'Current song saved' : 'Save current song'}
         </Button>
         {library.length > 0 && <div className="grid max-h-[50vh] overflow-y-auto">
-          {library.map(({ title, settings }, i) => (
-            <div key={i} className="flex gap-2 items-center border-t py-3">
-              <button onClick={() => load(library[i])} className="text-left min-w-0 flex-1 hover:text-primary">
+          {library.map(({ key, project: { title, settings } }, i) => (
+            <div key={key} className="flex gap-2 items-center border-t py-3">
+              <button onClick={() => load(library[i].project)} className="text-left min-w-0 flex-1 hover:text-primary">
                 <div className="font-medium truncate">{title}</div>
                 <div className="text-xs text-muted-foreground mt-1">
                   {roots[settings.root]} {settings.scale} · {settings.bpm} BPM · {settings.bars} bars · {settings.seed}

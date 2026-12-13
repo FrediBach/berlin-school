@@ -107,10 +107,13 @@ To add a track, extend `trackIds` and its typed records, supply a generator in `
 
 ```sh
 npm run lint
+npm run doctor
 npm test
 npm run build
 npm run preview
 ```
+
+`npm run doctor` runs React Doctor across the project with detailed diagnostics and telemetry disabled.
 
 Vitest covers deterministic composition, transposition, timing, transport behavior, MIDI decoding, PCM and MP3 encoding, and UI interactions. The production build is written to `dist/`.
 

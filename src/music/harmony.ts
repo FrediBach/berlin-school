@@ -54,17 +54,24 @@ export function register(midi: number, low: number) {
   return low + ((midi - low) % 12 + 12) % 12
 }
 
-function chordAt(root: number, mode: Mode, degree: number): Chord {
-  const offset = mode.intervals[degree]
-  const available = mode.intervals.map(n => (12 + n - offset) % 12)
-  const find = (...choices: number[]) => choices.find(note => available.includes(note))!
+// A mode's chord intervals are independent of the song root and the bar.
+function chordIntervals(mode: Mode, offset: number) {
+  const available = new Set(mode.intervals.map(n => (12 + n - offset) % 12))
+  const find = (...choices: number[]) => choices.find(note => available.has(note))!
   return {
-    bass: register(root + offset, 31),
     // Suspensions and open voicings fill out the pentatonic scale.
     third: find(3, 4, 5, 2),
     fifth: find(7, 5, 8),
     color: find(2, 10, 9, 11, 0),
   }
+}
+
+const voicings = new Map(Object.values(modes).map(mode =>
+  [mode, mode.intervals.map(offset => chordIntervals(mode, offset))] as const))
+
+function chordAt(root: number, mode: Mode, degree: number): Chord {
+  // Each hold needs its own object so pads can distinguish repeated attacks.
+  return { bass: register(root + mode.intervals[degree], 31), ...voicings.get(mode)![degree] }
 }
 
 function classicHarmony(settings: Settings, random: () => number) {

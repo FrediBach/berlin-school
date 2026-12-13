@@ -13,7 +13,7 @@ import type { Song } from './music/types'
 
 export function App() {
   const session = useProject()
-  const { project, song, update, updateTrack, editProject, undo, redo, canUndo, canRedo, savedIndex } = session
+  const { project, song, update, updateTrack, editProject, undo, redo, canUndo, canRedo, saved } = session
   const transport = useTransport(session)
   const [dialog, setDialog] = useState<'library' | { song: Song; title: string } | null>(null)
   const [storageError, setStorageError] = useState(false)
@@ -25,10 +25,11 @@ export function App() {
     seek(0)
   }, [nextSong, seek])
 
-  function save() {
-    if (savedIndex !== -1) setDialog('library')
-    else setStorageError(!session.save())
-  }
+  const { save: saveProject } = session
+  const save = useCallback(() => {
+    if (saved) setDialog('library')
+    else setStorageError(!saveProject())
+  }, [saved, saveProject])
 
   const key = useEffectEvent((e: KeyboardEvent) => {
     if (dialog || e.defaultPrevented || e.repeat || e.altKey ||
@@ -70,7 +71,7 @@ export function App() {
           {transport.error || 'Your browser could not save changes to the library. Check available storage.'}
         </div>}
         <div className="workspace">
-          <Deck project={project} edit={editProject} saved={savedIndex !== -1} onSave={save}
+          <Deck project={project} edit={editProject} saved={saved} onSave={save}
             update={update} transport={transport} />
           <Generator settings={project.settings} update={update} generate={generate}
             shuffleMelody={shuffleMelody} shuffleVoices={shuffleVoices} />
@@ -88,7 +89,7 @@ export function App() {
       </footer>
       {dialog && dialog !== 'library' && <ExportDialog {...dialog} close={close} />}
       {dialog === 'library' && <LibraryDialog library={session.library} close={close} save={save}
-        saved={savedIndex !== -1} remove={index => setStorageError(!session.remove(index))}
+        saved={saved} remove={index => setStorageError(!session.remove(index))}
         load={p => { transport.stop(); session.load(p); close() }} />}
     </TooltipProvider>
   )

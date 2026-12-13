@@ -181,9 +181,9 @@ export function lead(settings: Settings, chords: Chord[], intensity: (bar: numbe
   const seed = patternSeed(settings, 'lead')
   const random = stream(seed, 4)
   const style = resolveStyle(settings)
-  const intervals = scaleIntervals(settings.scale)
+  const intervals = new Set(scaleIntervals(settings.scale))
   const scale = Array.from({ length: 34 }, (_, i) => 56 + i)
-    .filter(midi => intervals.includes((midi - settings.root) % 12))
+    .filter(midi => intervals.has((midi - settings.root) % 12))
   const center = phrasing[style].center + Math.floor(random() * 11) - 5
   const home = scale.findIndex(midi => midi >= center)
   const transpose = settings.tracks.lead.octave * 12

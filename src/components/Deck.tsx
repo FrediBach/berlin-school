@@ -21,7 +21,8 @@ interface Props {
   transport: Transport
 }
 
-function Identification({ project, edit, saved, onSave, transport: { incoming } }: Props) {
+const Identification = memo(function Identification({ project, edit, saved, onSave, incoming }:
+  Pick<Props, 'project' | 'edit' | 'saved' | 'onSave'> & Pick<Transport, 'incoming'>) {
   const [open, setOpen] = useState(false)
   const { title, settings: { seed } } = project
   return (
@@ -65,7 +66,7 @@ function Identification({ project, edit, saved, onSave, transport: { incoming } 
       </div>
     </div>
   )
-}
+})
 
 const SettingsBar = memo(function SettingsBar({ settings, update }: { settings: Project['settings']; update: EditSettings }) {
   const { bpm, scale, root, bars } = settings
@@ -147,7 +148,7 @@ export function Deck(props: Props) {
     <section aria-label="Playback" className="panel deck">
       <div className="display">
         <SignalLandscape seed={settings.seed} beat={playing ? beat : null} readSpectrum={transport.readSpectrum} />
-        <Identification {...props} />
+        <Identification project={project} edit={props.edit} saved={props.saved} onSave={props.onSave} incoming={transport.incoming} />
         <div className="position">
           <span>{clock(beat)}</span>
           <Slider aria-label="Playback position" className="scrub" aria-valuetext={clock(beat)}

@@ -317,13 +317,10 @@ it('bypasses master processing on older snapshots until a new song is generated'
 
 it('opens an unversioned library entry with its original sounds and keeps them on a melody edit', async () => {
   const user = userEvent.setup()
-  const old = JSON.parse(JSON.stringify(defaultSettings()))
-  delete old.version
-  delete old.leadStyle
-  delete old.soundSeed
-  delete old.synth
-  for (const id in old.tracks) delete old.tracks[id].voice
-  localStorage.setItem('klangwerk.library.v1', JSON.stringify([{ title: 'First session', settings: old }]))
+  const newerFields = new Set(['version', 'leadStyle', 'soundSeed', 'synth', 'voice'])
+  const snapshot = JSON.stringify([{ title: 'First session', settings: defaultSettings() }],
+    (key, value) => newerFields.has(key) ? undefined : value)
+  localStorage.setItem('klangwerk.library.v1', snapshot)
   render(<App />)
   await user.click(button('Library'))
   await user.click(screen.getByText('First session'))
@@ -337,4 +334,20 @@ it('opens an unversioned library entry with its original sounds and keeps them o
   expect(patches().every((name, i) => name !== original[i])).toBe(true)
   await user.click(button('Undo'))
   expect(patches()).toEqual(original)
+})
+
+it('ends dial and timeline drags when the browser cancels pointer capture', () => {
+  render(<App />)
+  for (const control of [slider('Density'), document.querySelector<HTMLElement>('.score')!]) {
+    let captured = false
+    control.setPointerCapture = () => { captured = true }
+    control.hasPointerCapture = () => captured
+    control.releasePointerCapture = () => { captured = false }
+    vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100))
+    const pointer = { pointerId: 2, pointerType: 'mouse', button: 0, clientX: 10, clientY: 40 }
+    fireEvent.pointerDown(control, pointer)
+    expect(captured).toBe(true)
+    fireEvent.pointerCancel(control, pointer)
+    expect(captured).toBe(false)
+  }
 })

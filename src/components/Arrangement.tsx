@@ -35,7 +35,7 @@ type TrackProps = { id: TrackId; settings: Settings; edit: EditTrack; update: Ed
 function VoiceChoice({ id, settings, edit }: Omit<TrackProps, 'update'>) {
   const voice = settings.tracks[id].voice
   const choices = voices[id].map(({ name }, index) =>
-    <SelectItem key={index} value={String(index)}>{name}</SelectItem>
+    <SelectItem key={name} value={String(index)}>{name}</SelectItem>
   )
   return (
     <Select value={String(voice)} onValueChange={v => edit(id, { voice: v === 'Auto' ? 'Auto' : Number(v) })}>
@@ -248,14 +248,23 @@ const SectionJump = memo(function SectionJump({ sections, bar, jump }: {
   )
 })
 
+const Ruler = memo(function Ruler({ bars, zoom }: { bars: number; zoom: number }) {
+  const division = Math.max(1, Math.round(bars / 16 / zoom))
+  const labels = Array.from({ length: Math.ceil(bars / division) }, (_, i) => division * i)
+  return (
+    <div className="ruler">
+      {labels.map((n, i) => <span key={n} className={i % 4 ? (i % 2 ? 'minor' : 'half') : ''}
+        style={{ left: n * 100 / bars + '%' }}>{n + 1}</span>)}
+    </div>
+  )
+})
+
 export function Arrangement({ song, edit, update, generateTrack, beat, seek, playing }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
   const { bars } = song.settings
   const progress = beat / song.totalBeats
   const bar = Math.min(bars, 1 + Math.floor(beat / 4))
-  const division = Math.max(1, Math.round(bars / 16 / zoom))
-  const labels = Array.from({ length: Math.ceil(bars / division) }, (_, i) => division * i)
   const jump = useCallback((start: number) => {
     seek(start * 4)
     const el = scroll.current
@@ -311,6 +320,9 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
               e.currentTarget.setPointerCapture(e.pointerId)
               scrubPosition(e.currentTarget, e.clientX)
             }}
+            onPointerCancel={e => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+            }}
             onPointerUp={e => {
               if (e.pointerType === 'touch') scrubPosition(e.currentTarget, e.clientX)
             }}
@@ -318,10 +330,7 @@ export function Arrangement({ song, edit, update, generateTrack, beat, seek, pla
               if (e.pointerType !== 'touch' && e.currentTarget.hasPointerCapture(e.pointerId)) scrubPosition(e.currentTarget, e.clientX)
             }}
           >
-            <div className="ruler">
-              {labels.map((n, i) => <span key={n} className={i % 4 ? (i % 2 ? 'minor' : 'half') : ''}
-                style={{ left: n * 100 / bars + '%' }}>{n + 1}</span>)}
-            </div>
+            <Ruler bars={bars} zoom={zoom} />
             <PianoRoll song={song} zoom={zoom} />
             <div className="playhead" style={{ left: progress * 100 + '%' }} />
           </div>

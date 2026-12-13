@@ -115,3 +115,37 @@ it('encodes consecutive packets as one stereo MPEG-1 Layer III stream at 320 kbp
     vi.unstubAllGlobals()
   }
 })
+
+it('waits for each MP3 packet before sending the next and terminates on completion or abort', async () => {
+  const { encodeMp3 } = await import('./mp3')
+  const worker = {
+    postMessage: vi.fn(),
+    terminate: vi.fn(),
+    onmessage: undefined as undefined | ((event: { data: Blob }) => void),
+  }
+  vi.stubGlobal('Worker', class { constructor() { return worker } })
+  const frames = 1152 * 64
+  const buffer = { length: frames + 1, sampleRate: 44100, copyFromChannel: vi.fn() } as unknown as AudioBuffer
+  const controller = new AbortController()
+  try {
+    const progress = vi.fn()
+    const result = encodeMp3(buffer, controller.signal, progress)
+    expect(worker.postMessage).toHaveBeenCalledTimes(1)
+    expect(worker.postMessage.mock.calls[0][0].final).toBe(false)
+    worker.onmessage!({ data: new Blob(['first']) })
+    expect(worker.postMessage).toHaveBeenCalledTimes(2)
+    expect(worker.postMessage.mock.calls[1][0].final).toBe(true)
+    expect(buffer.copyFromChannel).toHaveBeenLastCalledWith(new Float32Array(1), 1, frames)
+    worker.onmessage!({ data: new Blob(['last']) })
+    expect(await (await result).text()).toBe('firstlast')
+    expect(progress).toHaveBeenLastCalledWith(1)
+    expect(worker.terminate).toHaveBeenCalledOnce()
+
+    const cancelled = encodeMp3(buffer, controller.signal, progress)
+    controller.abort()
+    await expect(cancelled).rejects.toBe(controller.signal.reason)
+    expect(worker.terminate).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

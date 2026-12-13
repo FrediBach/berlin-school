@@ -121,7 +121,7 @@ export function useProject() {
   const shuffleMelody = useCallback(() => update(newMelody(settings)), [settings, update])
   const load = (p: Project) => change(() => p)
 
-  const saveLibrary = (next: Project[]) => {
+  const saveLibrary = useCallback((next: Project[]) => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
       setLibrary(next)
@@ -129,16 +129,16 @@ export function useProject() {
     } catch {
       return false
     }
-  }
+  }, [])
   const remove = (i: number) => saveLibrary(library.filter((_, index) => index !== i))
-  const savedIndex = useMemo(() => {
-    const current = JSON.stringify(project)
-    return library.findIndex(entry => JSON.stringify(entry) === current)
-  }, [library, project])
-  const save = () => savedIndex !== -1 || saveLibrary([project, ...library])
+  // Serialize saved snapshots only when the library changes, even during a long slider drag.
+  const entries = useMemo(() => library.map(project => ({ key: JSON.stringify(project), project })), [library])
+  const savedKeys = useMemo(() => new Set(entries.map(entry => entry.key)), [entries])
+  const saved = useMemo(() => savedKeys.size > 0 && savedKeys.has(JSON.stringify(project)), [savedKeys, project])
+  const save = useCallback(() => saved || saveLibrary([project, ...library]), [saved, project, library, saveLibrary])
 
   return { project, song, update, updateTrack, editProject, load, undo, redo, canUndo: !!past.length, canRedo: !!future.length,
-    library, save, remove, savedIndex, generate, prepareNext, advance, generateTrack, shuffleVoices, shuffleMelody }
+    library: entries, save, remove, saved, generate, prepareNext, advance, generateTrack, shuffleVoices, shuffleMelody }
 }
 
 export type EditSettings = ReturnType<typeof useProject>['update']

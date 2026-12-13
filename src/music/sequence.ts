@@ -79,11 +79,13 @@ export function sequence(
   const pattern = Array.from({ length: track.steps }, (_, i) => ({
     degree: random() < .19 ? Math.floor(random() * (bass ? 4 : 6)) : figure[(i + start) % figure.length],
     threshold: random(),
+    rank: Infinity,
     length: .8 + random() * .4,
   }))
   // Leave the first step alone. Move the most audible steps first, swapping
   // octaves or trading the fifth for a colour tone above the chord.
   const order = pattern.slice(1).sort((a, b) => a.threshold - b.threshold)
+  order.forEach((slot, rank) => { slot.rank = rank })
   const alternate = bass ? [3, 2, 3, 0] : [3, 5, 4, 0, 2, 1]
 
   const notes: Note[] = []
@@ -97,7 +99,7 @@ export function sequence(
     const accent = sections ? stream(seed, 10 + lane, bar) : vary
     const section = sections?.find(s => bar >= s.start && bar < s.end)
     const depth = development(section, bar, settings.variation, track.steps)
-    const changes = order.slice(0, Math.round(depth))
+    const changes = Math.round(depth)
     const gateLength = articulation * (1 + depth * .06)
     // Earlier scores rotated whole phrases and mutated individual notes.
     const phrase = sections ? undefined : stream(seed, 10 + lane, Math.floor(bar / 4))
@@ -115,7 +117,7 @@ export function sequence(
       const mutate = !sections && vary() < settings.variation * (bar % 4 === 3 ? .006 : .0015)
       const threshold = mutate ? vary() : slot.threshold
       const degree = mutate ? Math.floor(vary() * (bass ? 4 : 6))
-        : changes.includes(slot) ? alternate[slot.degree] : slot.degree
+        : slot.rank < changes ? alternate[slot.degree] : slot.degree
       if (!anchor && (weight === 0 || threshold > weight * energy)) continue
       const beat = onset(settings, step)
       const duration = gateLength * slot.length * (onset(settings, step + stride) - beat)

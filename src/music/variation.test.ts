@@ -28,7 +28,9 @@ it.each(trackIds)('regenerates only %s and keeps it in the same arrangement', id
   const events = (s: typeof song) => s.notes[id].map(n => [n.beat, n.midi])
   expect(events(updated)).not.toEqual(events(song))
   expect({ ...updated.notes, [id]: song.notes[id] }).toEqual(song.notes)
-  expect(compose(JSON.parse(JSON.stringify(next)))).toEqual(updated)
+  // Library snapshots must reproduce the score after a storage round trip.
+  const snapshot = JSON.stringify(next)
+  expect(compose(JSON.parse(snapshot))).toEqual(updated)
   const shuffled = { ...next, soundSeed: freshSeed(next, 'voices', 555) }
   expect(resolveVoice(shuffled, id)).not.toBe(resolveVoice(next, id))
   for (const other of trackIds) {
