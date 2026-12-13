@@ -1,4 +1,5 @@
 import type { TrackId } from '../music/types'
+import { analogPatches } from './analogPatches'
 
 type PitchTrack = Exclude<TrackId, 'drums'>
 type Wave = Exclude<OscillatorType, 'custom'> | 'pulse'
@@ -21,7 +22,7 @@ export interface Patch {
 
 // Keep indices stable: the library stores the index within each instrument.
 // Patch zero on every track reproduces the original synthesis parameters.
-export const patches: Record<PitchTrack, Patch[]> = {
+const originals: Record<PitchTrack, Patch[]> = {
   pulse: [
     {
       oscillators: [['sawtooth', 1, 0.64], ['square', 1.003, 0.36]],
@@ -157,4 +158,12 @@ export const patches: Record<PitchTrack, Patch[]> = {
       cutoff: 8, resonance: 5, restingCutoff: 0.5, vibrato: [7, 0.073],
     },
   ],
+}
+
+export const patches = {
+  pulse: [...originals.pulse, ...analogPatches.pulse],
+  counter: [...originals.counter, ...analogPatches.counter],
+  bass: [...originals.bass, ...analogPatches.bass],
+  pads: [...originals.pads, ...analogPatches.pads],
+  lead: [...originals.lead, ...analogPatches.lead],
 }

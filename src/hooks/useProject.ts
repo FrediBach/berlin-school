@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { compose } from '@/music/compose'
-import { freshSeed, newMelody } from '@/music/variation'
+import { freshSeed, newMelody, withSongSeed } from '@/music/variation'
 import { defaultSettings } from '@/music/defaults'
 import { trackIds, type Settings, type TrackId, type TrackSettings } from '@/music/types'
 
@@ -38,7 +38,7 @@ function restore(entry: Project): Project {
   if (settings.version) return entry
   const tracks = defaultSettings().tracks
   for (const id of trackIds) tracks[id] = { ...tracks[id], ...settings.tracks[id] }
-  return { title, settings: { ...settings, tracks, version: 1, soundSeed: null, leadStyle: 'Auto' } }
+  return { title, settings: { ...settings, tracks, version: 1, soundSeed: null, leadStyle: 'Auto', synth: undefined } }
 }
 
 const storageKey = 'klangwerk.library.v1'
@@ -94,7 +94,7 @@ export function useProject() {
     past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1),
   } : h)
   const editProject = useCallback((title: string, seed: number) => change(p => ({
-    title, settings: seed === p.settings.seed ? p.settings : { ...p.settings, seed, version: 2, soundSeed: null },
+    title, settings: seed === p.settings.seed ? p.settings : withSongSeed(p.settings, seed),
   })), [change])
   const generate = useCallback(() => {
     let seed = freshSeed(settings, 'song', entropy())

@@ -6,12 +6,28 @@ import { defaultSettings } from './defaults'
 import { grooveIndex } from './sequence'
 import { resolveStyle, styles } from './styles'
 import { trackIds, type Settings } from './types'
-import { freshSeed, newMelody } from './variation'
-import { resolveVoice, voices } from './voices'
+import { freshSeed, newMelody, withSongSeed } from './variation'
+import { defaultSynth, isAnalog, resolveVoice, voices } from './voices'
 
 function palette(settings: Settings) {
   return trackIds.map(id => resolveVoice(settings, id))
 }
+
+it('retains previous library sounds and switches banks independently of the score and kit', () => {
+  const settings = defaultSettings()
+  const saved = { ...settings, synth: undefined }
+  const original: Settings = { ...settings, synth: { ...defaultSynth, bank: 'Original' } }
+  expect(palette(saved)).toEqual([3, 0, 0, 2, 3, 1])
+  expect(palette(original)).toEqual(palette(saved))
+  expect(compose(settings).notes).toEqual(compose(original).notes)
+  for (const id of trackIds) {
+    expect(isAnalog(id, resolveVoice(settings, id))).toBe(id !== 'drums')
+    expect(isAnalog(id, resolveVoice(original, id))).toBe(false)
+  }
+  expect(resolveVoice(settings, 'drums')).toBe(resolveVoice(original, 'drums'))
+  expect(withSongSeed(saved, 123).synth?.bank).toBe('Analog')
+  expect(withSongSeed(original, 123).synth?.bank).toBe('Original')
+})
 
 it('changes the lead phrasing, sequencer clocks and automatic voices between consecutive songs', () => {
   let settings = defaultSettings()

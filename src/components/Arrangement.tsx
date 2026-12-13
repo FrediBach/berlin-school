@@ -3,10 +3,11 @@ import { ChartNoAxesColumn, ChevronLeft, ChevronRight, Drum, Layers, Maximize, M
 import { Slider } from './ui/slider'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from './ui/select'
 import { Choice, Hint, Parameter } from './Controls'
 import { directions, isAudible, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
 import { defaultSettings } from '@/music/defaults'
-import { resolveVoice, voices } from '@/music/voices'
+import { isAnalog, resolveVoice, voices } from '@/music/voices'
 import { phrasingName, styles } from '@/music/styles'
 import type { EditSettings, EditTrack } from '@/hooks/useProject'
 import { clamp } from '@/lib/utils'
@@ -30,10 +31,32 @@ const tracks = {
 
 type TrackProps = { id: TrackId; settings: Settings; edit: EditTrack; update: EditSettings }
 
+function VoiceChoice({ id, settings, edit }: Omit<TrackProps, 'update'>) {
+  const voice = settings.tracks[id].voice
+  const choices = voices[id].map(({ name }, index) =>
+    <SelectItem key={index} value={String(index)}>{name}</SelectItem>
+  )
+  return (
+    <Select value={String(voice)} onValueChange={v => edit(id, { voice: v === 'Auto' ? 'Auto' : Number(v) })}>
+      <SelectTrigger aria-label={tracks[id].name + ' voice'}><SelectValue /></SelectTrigger>
+      <SelectContent position="popper" align="start">
+        <SelectItem value="Auto">
+          {voice === 'Auto' ? 'Auto · ' + voices[id][resolveVoice(settings, id)].name : 'Auto'}
+        </SelectItem>
+        {id === 'drums' ? choices : (['Analog', 'Original'] as const).map(bank =>
+          <SelectGroup key={bank}>
+            <SelectSeparator />
+            <SelectLabel>{bank}</SelectLabel>
+            {choices.filter((_, index) => isAnalog(id, index) === (bank === 'Analog'))}
+          </SelectGroup>
+        )}
+      </SelectContent>
+    </Select>
+  )
+}
+
 function TrackEditor({ id, settings, edit, update }: TrackProps) {
   const track = settings.tracks[id]
-  const bank = voices[id]
-  const active = resolveVoice(settings, id)
   const reset = () => update({
     tracks: { ...settings.tracks, [id]: defaultSettings().tracks[id] },
     ...(id === 'lead' && { leadStyle: 'Auto' }),
@@ -50,9 +73,7 @@ function TrackEditor({ id, settings, edit, update }: TrackProps) {
       <p className="-mt-2 mb-1 text-muted-foreground text-xs">{description}</p>
       <div className="setting-row">
         {id === 'drums' ? 'Kit' : 'Voice'}
-        <Choice label={name + ' voice'} items={['Auto', ...bank.map((_, index) => index)] as const}
-          value={track.voice} onChange={voice => edit(id, { voice })}
-          render={v => v === 'Auto' ? (track.voice === 'Auto' ? 'Auto · ' + bank[active].name : 'Auto') : bank[v].name} />
+        <VoiceChoice id={id} settings={settings} edit={edit} />
       </div>
       {id === 'lead' && <div className="setting-row">
         Phrasing

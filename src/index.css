@@ -55,6 +55,7 @@
 .fader [data-slot=slider-thumb] { background: #e9e9ec; border: none; }
 .fader:hover [data-slot=slider-thumb] { background: var(--primary); }
 [data-slot=popover-content], [data-slot=dialog-content] { max-height: calc(100dvh - 30px); overflow: auto; }
+.synth-editor[data-slot=popover-content], .track-editor[data-slot=popover-content] { max-height: min(calc(100dvh - 30px), var(--radix-popover-content-available-height)); }
 [data-slot=select-content] { max-height: min(340px, var(--radix-select-content-available-height)); }
 [data-slot=dialog-overlay] { backdrop-filter: blur(4px); background: #050506ac; }
 [data-slot=dialog-content] { box-shadow: 0 35px 120px #000b; }
@@ -158,6 +159,9 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 
 /* Generator */
 .generator { padding: 15px var(--padding) 20px; display: flex; flex-direction: column; }
+.generator .synth-bank { font-size: 12px; margin-left: auto; margin-right: 6px; padding-inline: 8px; }
+.synth-bank svg { width: 14px; height: 14px; }
+.synth-bank[aria-expanded=true] { background: var(--color-accent); }
 .generator .reset { font-size: 12px; color: var(--soft); margin-right: -8px; }
 .generator .reset:hover { color: white; }
 .generator .reset svg { width: 14px; height: 14px; }
@@ -229,7 +233,6 @@ main { padding-top: clamp(22px, 2.6vh, 34px); }
 .track-label { width: var(--left); justify-content: space-between; padding: 0 20px 0 var(--padding); gap: 8px; }
 .instrument { gap: 12px; text-align: left; line-height: 1.25; padding: 3px 0; font-size: 13px; font-weight: 510; color: #e9e9eb; }
 .instrument small { display: block; white-space: nowrap; font-weight: 420; font-size: 11px; color: var(--soft); margin-top: 2px; }
-.track-editor[data-slot=popover-content] { max-height: min(calc(100dvh - 30px), var(--radix-popover-content-available-height)); }
 .track-editor [data-slot=select-trigger] { font-size: 13px; height: 32px; padding-inline: 9px; }
 .instrument svg { width: 21px; height: 21px; stroke: var(--lane); stroke-width: 1.9; stroke-linejoin: round; fill: none; }
 .instrument:hover, .instrument[aria-expanded=true] { color: var(--lane); }

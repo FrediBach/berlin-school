@@ -1,4 +1,7 @@
-import { isAudible, trackIds, type Settings, type TrackId } from '../music/types'
+import { isAudible, trackIds, type Settings, type SynthSettings, type TrackId } from '../music/types'
+import { isAnalog, resolveVoice, synthSettings } from '../music/voices'
+import type { SynthListener } from './analog'
+import { createEnsemble } from './ensemble'
 import { noiseBuffer } from './voices'
 
 const sends: Record<TrackId, [echo: number, room: number]> = {
@@ -78,6 +81,10 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
     channels[id] = { gain, pan }
   }
 
+  const listeners = 'startRendering' in ctx ? undefined : new Set<SynthListener>()
+  let previousSynth: SynthSettings | undefined
+  let ensemble: ReturnType<typeof createEnsemble> | undefined
+
   function update(settings: Settings, smooth = true) {
     const now = ctx.currentTime
     const set = (param: AudioParam, value: number) => {
@@ -89,6 +96,14 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
       const audible = track.activity > 0 && (stem ? id === stem : isAudible(settings, id))
       set(channels[id].gain.gain, audible ? (track.volume / 100) ** 1.5 : 0)
       set(channels[id].pan.pan, track.pan / 100)
+    }
+    const synth = synthSettings(settings)
+    const pads = isAnalog('pads', resolveVoice(settings, 'pads'))
+    if (pads && (!stem || stem === 'pads')) ensemble ??= createEnsemble(ctx, channels.pads.pan, master)
+    ensemble?.setDepth(pads ? synth.ensemble / 100 : 0, smooth)
+    if (synth !== previousSynth) {
+      listeners?.forEach(apply => apply(synth))
+      previousSynth = synth
     }
     set(tone.frequency, 750 * 22 ** (settings.brightness / 100))
     set(echo.delayTime, (60 / settings.bpm) * 0.75)
@@ -118,12 +133,14 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
   }
 
   function disconnect() {
+    listeners?.clear()
+    ensemble?.disconnect()
     damping.disconnect()
     room.disconnect()
     output.disconnect()
   }
 
-  return { channels, noise, output, update, releaseVoices, fade, disconnect }
+  return { channels, noise, output, listeners, update, releaseVoices, fade, disconnect }
 }
 
 export type Rack = ReturnType<typeof createRack>

@@ -148,17 +148,63 @@ it('auditions new voices and melodies independently, preserving manual selection
   expect(screen.getByRole('combobox', { name: 'Lead voice' }).textContent).toContain('Auto')
 })
 
+it('switches automatic synth voices while keeping a pinned Analog voice and the drum kit', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Lead settings'))
+  await user.click(screen.getByRole('combobox', { name: 'Lead voice' }))
+  const banks = within(await screen.findByRole('listbox')).getAllByRole('group')
+  expect(within(banks[0]).getByText('Analog')).toBeTruthy()
+  expect(within(banks[1]).getByRole('option', { name: 'Breath Flute' })).toBeTruthy()
+  await user.click(within(banks[0]).getByRole('option', { name: 'Ribbon Lead' }))
+  await user.keyboard('{Escape}')
+  const kit = button('Edit Drums').textContent
+  const pulse = button('Edit Pulse').textContent
+  await user.click(button('Analog synth settings'))
+  await user.click(button('Original'))
+  expect(button('Original').getAttribute('aria-pressed')).toBe('true')
+  await user.keyboard('{Escape}')
+  expect(button('Original synth settings')).toBeTruthy()
+  expect(button('Edit Pulse').textContent).not.toBe(pulse)
+  expect(within(button('Edit Lead')).getByText('Ribbon Lead')).toBeTruthy()
+  expect(button('Edit Drums').textContent).toBe(kit)
+})
+
+it('recalls the analog controls and resets only their sliders', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Analog synth settings'))
+  const controls = ['Drive', 'Drift', 'Motion', 'Ensemble']
+  const values = () => controls.map(name => slider(name).getAttribute('aria-valuenow'))
+  const defaults = values()
+  for (const name of controls) fireEvent.keyDown(slider(name), { key: 'End' })
+  await user.keyboard('{Escape}')
+  await user.click(button('Save to library'))
+  await user.click(button('Analog synth settings'))
+  await user.click(button('Original'))
+  await user.click(button('Reset sliders'))
+  expect(values()).toEqual(defaults)
+  expect(button('Original').getAttribute('aria-pressed')).toBe('true')
+  await user.keyboard('{Escape}')
+  await user.click(button('Library'))
+  await user.click(within(screen.getByRole('dialog')).getByText('Nachtfahrt'))
+  await user.click(button('Analog synth settings'))
+  expect(values()).toEqual(['100', '100', '100', '100'])
+})
+
 it('opens an unversioned library entry with its original sounds and keeps them on a melody edit', async () => {
   const user = userEvent.setup()
   const old = JSON.parse(JSON.stringify(defaultSettings()))
   delete old.version
   delete old.leadStyle
   delete old.soundSeed
+  delete old.synth
   for (const id in old.tracks) delete old.tracks[id].voice
   localStorage.setItem('klangwerk.library.v1', JSON.stringify([{ title: 'First session', settings: old }]))
   render(<App />)
   await user.click(button('Library'))
   await user.click(screen.getByText('First session'))
+  expect(button('Original synth settings')).toBeTruthy()
   const patches = () => Array.from(document.querySelectorAll('.instrument small'), el => el.textContent)
   const original = ['Analog Pulse', 'Soft Chime', 'Round Bass', 'Warm Strings', 'Velvet Lead', 'Analog']
   expect(patches()).toEqual(original)

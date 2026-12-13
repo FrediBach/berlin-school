@@ -1,5 +1,5 @@
 import { trackIds, type Note, type Song, type TrackId } from '../music/types'
-import { resolveVoice } from '../music/voices'
+import { resolveVoice, synthSettings } from '../music/voices'
 import type { Rack } from './rack'
 import { voice } from './voices'
 
@@ -21,6 +21,7 @@ export function schedule(
   options: { stem?: TrackId; resumeHeld?: boolean } = {},
 ) {
   const seconds = 60 / song.settings.bpm
+  const settings = synthSettings(song.settings)
   for (const id of trackIds) {
     if (options.stem && options.stem !== id) continue
     const notes = song.notes[id]
@@ -33,7 +34,10 @@ export function schedule(
       const onset = Math.max(from, note.beat)
       const gate = (note.beat + note.duration - onset) * seconds
       if (gate > 0 && note.velocity > 0) {
-        voice(bus, rack.noise, id, note, zero + onset * seconds, gate, patch)
+        voice(bus, rack.noise, id, note, zero + onset * seconds, gate, patch, {
+          seconds, settings, previous: notes[i - 1], elapsed: (onset - note.beat) * seconds,
+          listeners: rack.listeners,
+        })
       }
     }
   }

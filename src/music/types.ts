@@ -21,7 +21,16 @@ export interface TrackSettings {
   activity: number // 0..100 relative to default 50
 }
 
+export interface SynthSettings {
+  bank: 'Analog' | 'Original'
+  drive: number
+  drift: number
+  motion: number
+  ensemble: number
+}
+
 export interface Settings {
+  synth?: SynthSettings // Older snapshots use the original voices.
   version: 1 | 2
   leadStyle: 'Auto' | Style
   soundSeed: number | null // null follows the song seed

@@ -29,6 +29,7 @@ it('schedules each event once across adjacent windows at the correct audio clock
   const calls = vi.mocked(voice).mock.calls
   expect(calls.map(call => call[4])).toEqual([10, 10.125, 10.25, 10.375, 10.5])
   expect(calls.every(call => call[2] === 'pulse')).toBe(true)
+  expect(calls[2][7]).toMatchObject({ seconds: .5, previous: song.notes.pulse[1], elapsed: 0 })
 })
 
 it('resumes held pitches for their remaining length without retriggering earlier drums', () => {
@@ -37,6 +38,7 @@ it('resumes held pitches for their remaining length without retriggering earlier
   expect(calls.map(call => call[2])).toEqual(['pulse', 'pads'])
   expect(calls[1][4]).toBe(0.0625)
   expect(calls[1][5]).toBe(1.9375)
+  expect(calls[1][7]?.elapsed).toBe(.0625)
 })
 
 it('rejects cancelled exports before allocating an offline graph', async () => {

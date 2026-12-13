@@ -1,7 +1,11 @@
 import { grooveIndex } from './sequence'
 import { resolveStyle } from './styles'
 import { trackIds, type Settings } from './types'
-import { resolveVoice, voices } from './voices'
+import { defaultSynth, resolveVoice, voices } from './voices'
+
+export function withSongSeed(settings: Settings, seed: number): Settings {
+  return { ...settings, seed, version: 2, soundSeed: null, synth: settings.synth ?? { ...defaultSynth } }
+}
 
 // The seed still completely determines the result. Only the Generate buttons
 // choose among candidates, so explicitly entering a seed always replays it.
@@ -12,7 +16,7 @@ export function freshSeed(settings: Settings, target: 'song' | 'voices', start: 
   for (let seed = start >>> 0; ; seed = (seed + 0x9e3779b9) >>> 0) {
     if (seed === 0) continue
     const next: Settings = target === 'song'
-      ? { ...settings, version: 2, seed, soundSeed: null }
+      ? withSongSeed(settings, seed)
       : { ...settings, soundSeed: seed }
     if (target === 'song') {
       if (grooveIndex(settings.seed) === grooveIndex(seed)) continue

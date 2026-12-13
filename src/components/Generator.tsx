@@ -1,9 +1,11 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
-import { AudioLines, Music2, RotateCcw, Shuffle } from 'lucide-react'
+import { AudioLines, Music2, RotateCcw, Shuffle, SlidersHorizontal } from 'lucide-react'
 import { Button } from './ui/button'
-import { Hint } from './Controls'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Hint, Parameter } from './Controls'
 import { clamp } from '@/lib/utils'
 import { defaultSettings } from '@/music/defaults'
+import { defaultSynth, synthSettings } from '@/music/voices'
 import type { EditSettings } from '@/hooks/useProject'
 import { trackIds, type Settings } from '@/music/types'
 
@@ -19,6 +21,48 @@ type KnobId = keyof typeof controls
 
 const ids = Object.keys(controls) as KnobId[]
 const defaults = defaultSettings()
+
+const analogControls = [
+  ['drive', 'Drive'], ['drift', 'Drift'], ['motion', 'Motion'], ['ensemble', 'Ensemble'],
+] as const
+
+function SynthEditor({ settings, update }: { settings: Settings; update: EditSettings }) {
+  const synth = synthSettings(settings)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="synth-bank" aria-label={synth.bank + ' synth settings'}>
+          <SlidersHorizontal /> {synth.bank}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent aria-label="Synth settings" className="synth-editor grid gap-3" align="end" sideOffset={8} collisionPadding={12}>
+        <h3 className="font-medium">Voice bank</h3>
+        <div role="group" aria-label="Voice bank" className="grid grid-cols-2 gap-1">
+          {(['Analog', 'Original'] as const).map(bank =>
+            <Button key={bank} size="sm" variant={synth.bank === bank ? 'default' : 'secondary'}
+              aria-pressed={synth.bank === bank} onClick={() => update({ synth: { ...synth, bank } })}>
+              {bank}
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground text-xs">Only synth tracks set to Auto follow this bank.</p>
+        <div className="flex justify-between items-center border-t pt-3">
+          <h3 className="font-medium">Analog controls</h3>
+          <Button size="xs" variant="ghost" className="text-muted-foreground"
+            onClick={() => update({ synth: { ...defaultSynth, bank: synth.bank } })}>Reset sliders</Button>
+        </div>
+        {analogControls.map(([id, label]) =>
+          <Parameter key={id} label={label} value={synth[id]}
+            onChange={v => update({ synth: { ...synth, [id]: v } }, 'synth-' + id)} />
+        )}
+        <p className="text-muted-foreground text-xs">
+          Drive adds saturation, Drift varies tuning and Motion sweeps the filters.
+          Ensemble widens the pads. These controls affect Analog voices only.
+        </p>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 function Dial({ id, value, update }: { id: KnobId; value: number; update: EditSettings }) {
   const start = useRef({ x: 0, y: 0, value: 0 })
@@ -96,6 +140,7 @@ export const Generator = memo(function Generator({ settings, update, generate, s
     <section className="panel generator" aria-label="Generator">
       <div className="section-heading">
         <h2>Generator</h2>
+        <SynthEditor settings={settings} update={update} />
         <Hint label="Reset the six knobs to their defaults">
           <Button variant="ghost" size="sm" className="reset" onClick={() => {
             update(Object.fromEntries(ids.map(key => [key, defaults[key]])))

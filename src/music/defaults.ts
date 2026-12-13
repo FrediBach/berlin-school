@@ -1,3 +1,4 @@
+import { defaultSynth } from './voices'
 import type { Settings, TrackSettings } from './types'
 
 function track(volume: number, pan: number, steps: number): TrackSettings {
@@ -7,6 +8,7 @@ function track(volume: number, pan: number, steps: number): TrackSettings {
 export function defaultSettings(): Settings {
   return {
     version: 2,
+    synth: { ...defaultSynth },
     leadStyle: 'Auto',
     soundSeed: null,
     seed: 481516,

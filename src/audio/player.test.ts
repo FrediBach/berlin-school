@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { compose } from '../music/compose'
 import { defaultSettings } from '../music/defaults'
+import { defaultSynth } from '../music/voices'
 import { Player } from './player'
 import { createRack } from './rack'
 import { schedule } from './schedule'
@@ -126,6 +127,26 @@ it('replaces the current lead phrase without restarting other parts', async () =
   player.setSong(compose(settings))
   expect(schedule).toHaveBeenCalledOnce()
   expect(vi.mocked(schedule).mock.calls[0][5]).toEqual({ stem: 'lead', resumeHeld: true })
+  expect(player.getBeat()).toBeCloseTo(4.4)
+  player.dispose()
+})
+
+it('edits analog controls on held notes and changes banks without restarting pinned tracks', async () => {
+  const player = new Player()
+  const settings = structuredClone(song.settings)
+  settings.tracks.bass.voice = 5
+  await player.play(compose(settings), 4)
+  vi.advanceTimersByTime(225)
+  vi.mocked(schedule).mockClear()
+  const rack = vi.mocked(createRack).mock.results[0].value
+  const update = vi.spyOn(rack, 'update')
+  const synth = { ...defaultSynth, motion: 75, drift: 20 }
+  player.setSong(compose({ ...settings, synth }))
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({ synth }))
+  expect(schedule).not.toHaveBeenCalled()
+  player.setSong(compose({ ...settings, synth: { ...synth, bank: 'Original' } }))
+  expect(vi.mocked(schedule).mock.calls.map(call => call[5]?.stem)).toEqual(['pulse', 'counter', 'pads', 'lead'])
+  expect(createRack).toHaveBeenCalledOnce()
   expect(player.getBeat()).toBeCloseTo(4.4)
   player.dispose()
 })

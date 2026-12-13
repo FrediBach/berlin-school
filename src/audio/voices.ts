@@ -1,6 +1,7 @@
 import type { Note, TrackId } from '../music/types'
 import { patches, type Patch } from './patches'
 import { kits, percussion } from './drums'
+import { analogVoice, type Articulation } from './analog'
 
 // The same seed on each graph keeps previews, mix and individual stems in phase.
 export function noiseBuffer(context: BaseAudioContext, seconds: number, stereo = false) {
@@ -64,10 +65,14 @@ function intonation(osc: OscillatorNode, patch: Patch, at: number, end: number) 
   }
 }
 
-export function voice(bus: AudioNode, noise: AudioBuffer, id: TrackId, note: Note, at: number, gate: number, index: number) {
+export function voice(
+  bus: AudioNode, noise: AudioBuffer, id: TrackId, note: Note, at: number, gate: number,
+  index: number, articulation?: Articulation,
+) {
   if (id === 'drums') return percussion(bus, noise, note, at, kits[index])
   const ctx = bus.context
   const patch = patches[id][index]
+  if ('vcos' in patch) return analogVoice(bus, id, note, at, gate, patch, articulation)
   const hz = 440 * 2 ** ((note.midi - 69) / 12)
   const peak = patch.level * note.velocity
   const attack = Math.min(patch.attack, gate * 0.6)
