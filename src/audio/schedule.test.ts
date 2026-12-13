@@ -42,3 +42,15 @@ it('resumes held pitches for their remaining length without retriggering earlier
 it('rejects cancelled exports before allocating an offline graph', async () => {
   await expect(renderAudio(song, 'pulse', AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
 })
+
+it('uses the same resolved patch for a track in the mix and isolated render', () => {
+  const settings = defaultSettings()
+  settings.tracks.pulse.voice = 3
+  const selected = { ...song, settings }
+  for (const options of [{}, { stem: 'pulse' as const }]) {
+    vi.mocked(voice).mockClear()
+    schedule(rack, selected, 0, 0, 1, options)
+    const pulses = vi.mocked(voice).mock.calls.filter(call => call[2] === 'pulse')
+    expect(pulses.map(call => call[6])).toEqual([3, 3, 3, 3])
+  }
+})

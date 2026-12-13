@@ -1,11 +1,11 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
-import { RotateCcw, Shuffle } from 'lucide-react'
+import { AudioLines, Music2, RotateCcw, Shuffle } from 'lucide-react'
 import { Button } from './ui/button'
 import { Hint } from './Controls'
 import { clamp } from '@/lib/utils'
 import { defaultSettings } from '@/music/defaults'
 import type { EditSettings } from '@/hooks/useProject'
-import type { Settings } from '@/music/types'
+import { trackIds, type Settings } from '@/music/types'
 
 const controls = {
   density: ['Density', 'How many notes play'],
@@ -84,9 +84,14 @@ function Dial({ id, value, update }: { id: KnobId; value: number; update: EditSe
   )
 }
 
-export const Generator = memo(function Generator({ settings, update, generate }: {
-  settings: Settings; update: EditSettings; generate: () => void
+export const Generator = memo(function Generator({ settings, update, generate, shuffleMelody, shuffleVoices }: {
+  settings: Settings
+  update: EditSettings
+  generate: () => void
+  shuffleMelody: () => void
+  shuffleVoices: () => void
 }) {
+  const hasAuto = trackIds.some(id => settings.tracks[id].voice === 'Auto')
   return (
     <section className="panel generator" aria-label="Generator">
       <div className="section-heading">
@@ -100,7 +105,18 @@ export const Generator = memo(function Generator({ settings, update, generate }:
       <div className="dials">
         {ids.map(id => <Dial key={id} id={id} value={settings[id]} update={update} />)}
       </div>
-      <Button className="generate" size="lg" onClick={generate}><Shuffle /> Generate</Button>
+      <div className="generate-actions">
+        <Hint label="New song with fresh patterns and sounds (G)">
+          <Button className="generate" onClick={generate}><Shuffle /> Generate</Button>
+        </Hint>
+        <Hint label="New lead melody over the same arrangement">
+          <Button variant="outline" aria-label="New melody" onClick={shuffleMelody}><Music2 /> Melody</Button>
+        </Hint>
+        <Hint label={hasAuto ? 'Change automatic voices and keep the same notes' : 'Set a track voice to Auto to shuffle it'}>
+          <Button variant="outline" aria-label="Shuffle voices" aria-disabled={!hasAuto}
+            onClick={() => { if (hasAuto) shuffleVoices() }}><AudioLines /> Voices</Button>
+        </Hint>
+      </div>
     </section>
   )
 })

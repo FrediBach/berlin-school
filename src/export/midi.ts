@@ -1,12 +1,8 @@
+import { resolveVoice, voices } from '../music/voices'
 import { trackIds, type Song, type TrackId } from '../music/types'
 
 const ppq = 960
 const encoder = new TextEncoder()
-
-// General MIDI programs are zero-based on the wire. Channel 10 is percussion.
-const programs: Record<TrackId, number> = {
-  pulse: 80, counter: 98, bass: 38, pads: 89, lead: 81, drums: 0,
-}
 
 export function trackName(id: TrackId) {
   return id[0].toUpperCase() + id.slice(1)
@@ -42,8 +38,9 @@ function track(name: string, events: Event[], end: number) {
 
 function instrument(song: Song, id: TrackId, channel: number, end: number) {
   const { volume, pan } = song.settings.tracks[id]
+  const voice = voices[id][resolveVoice(song.settings, id)]
   const events: Event[] = [
-    { tick: 0, bytes: [0xc0 | channel, programs[id]] },
+    { tick: 0, bytes: [0xc0 | channel, voice.program] },
     { tick: 0, bytes: [0xb0 | channel, 7, Math.round(volume * 127 / 100)] },
     { tick: 0, bytes: [0xb0 | channel, 10, Math.round((pan + 100) * 127 / 200)] },
   ]

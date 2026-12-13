@@ -15,13 +15,15 @@ Open the local URL printed by Vite. Press **Play** to start the audio engine. Th
 
 ## Compose a song
 
-- **Generate** picks a new seed and preserves the other settings. Click the seed beneath the title to enter a specific number or name the song. The seed and settings together reproduce the score.
+- **Generate** changes the composition and every automatic voice. It keeps your tempo, key, scale, length, mix and manual choices. Click the seed beneath the title to enter a specific number or name the song.
+- **Melody** rewrites just the lead. Leave **Phrasing** on Auto for a different style each time, or select Lyrical, Floating, Syncopated, Cascading, Angular or Echoes in the lead settings. Increase the lead's activity to fill more of the gaps between phrases.
+- **Voices** changes the sound of the same notes. Each pitched track has five patches and the drums have three kits. Choose a voice in a track's settings to keep it when generating songs or shuffling voices. Choose Auto to include that track again.
 - Change the tempo, root note, scale and length below the landscape. Songs use 4/4, with lengths from 8 to 128 bars and tempos from 60 to 160 BPM.
 - Drag a knob up or down, tap its outer arc, or use the arrow keys. Hold Shift while dragging for fine control. Double-click a knob to restore its default.
 - **Density** adjusts the number of notes. **Variation** changes how often motifs and chords evolve. **Swing** offsets alternating sixteenths. **Brightness**, **Delay** and **Reverb** shape the sound.
 - Click a track name or its settings icon to change just that part. Step through patterns or pad voicings, adjust activity, change octave, set sequence length and direction where available, or edit volume and pan. For evolving rhythms, try a seven-step counter sequence against an eight-step pulse.
 - Click the arrangement or scrub bar to seek. Use the zoom controls for detail and the fit button to see the full score again. **M** mutes a track and **S** solos it. Multiple solos are supported.
-- Save a snapshot with the bookmark next to the title. **Library** recalls saved versions in this browser. Clearing the site's storage removes them. Use **Undo** and **Redo** for recent changes during a session.
+- Save a snapshot with the bookmark next to the title. **Library** restores all settings including independent melody and voice changes in this browser. Songs saved in the first release retain the original score and sounds until edited. Generating a new song uses the new engine. Clearing the site's storage removes them. Use **Undo** and **Redo** for recent changes during a session.
 
 | Shortcut | Action |
 | --- | --- |
@@ -36,7 +38,7 @@ All formats use the complete arrangement, regardless of playback position or loo
 
 | Format | Contents |
 | --- | --- |
-| Multitrack MIDI | Standard MIDI format 1 at 960 ticks per quarter note, a tempo and time signature track, and six named instrument tracks. Drums use channel 10. Assign your own instruments in the DAW. |
+| Multitrack MIDI | Standard MIDI format 1 at 960 ticks per quarter note, a tempo and time signature track, and six named instrument tracks. Drums use channel 10. Program changes suggest similar General MIDI instruments. Use the WAVs to reproduce the exact synth sounds. |
 | Full mix | Stereo MP3 at 320 kbps, 44.1 kHz. Includes the current effects, mute, solo and mix settings. |
 | Individual stems | One stereo 24-bit PCM WAV at 44.1 kHz or a ZIP of all six. Each track renders in isolation with its level, pan, effects and master gain. Mute and solo are ignored. |
 
@@ -54,7 +56,9 @@ The shared `Song` in [src/music/types.ts](src/music/types.ts) holds settings and
 | State | [src/hooks](src/hooks) manages the transport, project snapshots, history and browser library. |
 | Interface | [src/components](src/components) contains the deck, procedural artwork, generator, track controls, score and export dialogs. Reusable shadcn components live in `ui/`. |
 
-To add a voice, extend `trackIds` and its typed records, supply a generator in `compose.ts`, a patch and sends in the audio engine, a MIDI program and a track label and color. Update any track-count text and the MIDI channel mapping when changing the instrument layout.
+To add a patch, append its parameters to the track in [patches.ts](src/audio/patches.ts) or [drums.ts](src/audio/drums.ts) and add a matching name and MIDI program in [music/voices.ts](src/music/voices.ts). Keep the indexes stable for saved songs. Melody styles live in [styles.ts](src/music/styles.ts) with rhythms and contours in [lead.ts](src/music/lead.ts). The five sequencer clock and accent patterns live in [sequence.ts](src/music/sequence.ts).
+
+To add a track, extend `trackIds` and its typed records, supply a generator in `compose.ts`, a patch and sends in the audio engine, a MIDI program and a track label and color. Update any track-count text and the MIDI channel mapping when changing the instrument layout.
 
 ## Check changes
 

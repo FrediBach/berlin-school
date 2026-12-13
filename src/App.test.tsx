@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
 import { Player } from './audio'
+import { defaultSettings } from './music/defaults'
 
 const button = (name: string) => screen.getByRole('button', { name })
 const slider = (name: string) => screen.getByRole('slider', { name })
@@ -112,4 +113,59 @@ it('operates the audio transport and keyboard controls', async () => {
   expect(screen.queryByText('Nachtfahrt')).toBeNull()
   await user.keyboard('{Control>}z{/Control}')
   expect(screen.getByText('Nachtfahrt')).toBeTruthy()
+})
+
+it('auditions new voices and melodies independently, preserving manual selections and snapshots', async () => {
+  const user = userEvent.setup()
+  const names = () => Array.from(document.querySelectorAll('.instrument small'), el => el.textContent)
+  render(<App />)
+  const before = names()
+  await user.click(button('Shuffle voices'))
+  const after = names()
+  expect(after).toHaveLength(6)
+  expect(after.every((name, i) => name !== before[i])).toBe(true)
+  await user.click(button('New melody'))
+  expect(names()).toEqual(after)
+  await user.click(button('Lead settings'))
+  const choose = async (label: string, name: string) => {
+    await user.click(screen.getByRole('combobox', { name: label }))
+    await user.click(await screen.findByRole('option', { name }))
+  }
+  await choose('Lead voice', 'Breath Flute')
+  await choose('Lead phrasing', 'Echoes')
+  await user.keyboard('{Escape}')
+  await user.click(button('Save to library'))
+  const saved = names()
+  await user.click(button('Generate'))
+  expect(names()[4]).toBe('Breath Flute')
+  await user.click(button('Library'))
+  await user.click(within(screen.getByRole('dialog')).getByText('Nachtfahrt'))
+  expect(names()).toEqual(saved)
+  await user.click(button('Lead settings'))
+  expect(screen.getByRole('combobox', { name: 'Lead phrasing' }).textContent).toBe('Echoes')
+  await user.click(button('Reset track'))
+  expect(screen.getByRole('combobox', { name: 'Lead phrasing' }).textContent).toContain('Auto')
+  expect(screen.getByRole('combobox', { name: 'Lead voice' }).textContent).toContain('Auto')
+})
+
+it('opens an unversioned library entry with its original sounds and keeps them on a melody edit', async () => {
+  const user = userEvent.setup()
+  const old = JSON.parse(JSON.stringify(defaultSettings()))
+  delete old.version
+  delete old.leadStyle
+  delete old.soundSeed
+  for (const id in old.tracks) delete old.tracks[id].voice
+  localStorage.setItem('klangwerk.library.v1', JSON.stringify([{ title: 'First session', settings: old }]))
+  render(<App />)
+  await user.click(button('Library'))
+  await user.click(screen.getByText('First session'))
+  const patches = () => Array.from(document.querySelectorAll('.instrument small'), el => el.textContent)
+  const original = ['Analog Pulse', 'Soft Chime', 'Round Bass', 'Warm Strings', 'Velvet Lead', 'Analog']
+  expect(patches()).toEqual(original)
+  await user.click(button('New melody'))
+  expect(patches()).toEqual(original)
+  await user.click(button('Generate'))
+  expect(patches().every((name, i) => name !== original[i])).toBe(true)
+  await user.click(button('Undo'))
+  expect(patches()).toEqual(original)
 })

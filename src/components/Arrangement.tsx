@@ -4,9 +4,11 @@ import { Slider } from './ui/slider'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Choice, Hint, Parameter } from './Controls'
-import { directions, isAudible, trackIds, type Note, type Song, type TrackId, type TrackSettings } from '@/music/types'
+import { directions, isAudible, trackIds, type Note, type Settings, type Song, type TrackId } from '@/music/types'
 import { defaultSettings } from '@/music/defaults'
-import type { EditTrack } from '@/hooks/useProject'
+import { resolveVoice, voices } from '@/music/voices'
+import { phrasingName, styles } from '@/music/styles'
+import type { EditSettings, EditTrack } from '@/hooks/useProject'
 import { clamp } from '@/lib/utils'
 
 function PulseIcon() {
@@ -18,17 +20,24 @@ function LeadIcon() {
 }
 
 const tracks = {
-  pulse:   { name: 'Pulse',   color: '#beed5d', icon: PulseIcon, description: 'Sixteenth-note analog sequencer' },
+  pulse:   { name: 'Pulse',   color: '#beed5d', icon: PulseIcon, description: 'Primary repeating sequence' },
   counter: { name: 'Counter', color: '#58d6bd', icon: ChartNoAxesColumn, description: 'Interlocking second sequence' },
-  bass:    { name: 'Bass',    color: '#75b5ff', icon: Waves, description: 'Eighth-note bass ostinato' },
+  bass:    { name: 'Bass',    color: '#75b5ff', icon: Waves, description: 'Bass ostinato' },
   pads:    { name: 'Pads',    color: '#b59afb', icon: Layers, description: 'Sustained, shifting chords' },
   lead:    { name: 'Lead',    color: '#eb99c3', icon: LeadIcon, description: 'Melodic synth phrases' },
   drums:   { name: 'Drums',   color: '#f6ad6d', icon: Drum, description: 'Electronic kick, snare and hats' },
 }
 
-type TrackProps = { id: TrackId; track: TrackSettings; edit: EditTrack }
+type TrackProps = { id: TrackId; settings: Settings; edit: EditTrack; update: EditSettings }
 
-function TrackEditor({ id, track, edit }: TrackProps) {
+function TrackEditor({ id, settings, edit, update }: TrackProps) {
+  const track = settings.tracks[id]
+  const bank = voices[id]
+  const active = resolveVoice(settings, id)
+  const reset = () => update({
+    tracks: { ...settings.tracks, [id]: defaultSettings().tracks[id] },
+    ...(id === 'lead' && { leadStyle: 'Auto' }),
+  })
   const { name, description } = tracks[id]
   const sequenced = id !== 'pads' && id !== 'lead'
   const { pan, activity, steps, octave, volume, direction, pattern } = track
@@ -36,9 +45,21 @@ function TrackEditor({ id, track, edit }: TrackProps) {
     <PopoverContent aria-label={name + ' settings'} className="track-editor grid gap-3" align="end" sideOffset={8}>
       <div className="flex justify-between items-center">
         <h3 className="font-medium">{name}</h3>
-        <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={() => edit(id, defaultSettings().tracks[id])}>Reset track</Button>
+        <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={reset}>Reset track</Button>
       </div>
       <p className="-mt-2 mb-1 text-muted-foreground text-xs">{description}</p>
+      <div className="setting-row">
+        {id === 'drums' ? 'Kit' : 'Voice'}
+        <Choice label={name + ' voice'} items={['Auto', ...bank.map((_, index) => index)] as const}
+          value={track.voice} onChange={voice => edit(id, { voice })}
+          render={v => v === 'Auto' ? (track.voice === 'Auto' ? 'Auto · ' + bank[active].name : 'Auto') : bank[v].name} />
+      </div>
+      {id === 'lead' && <div className="setting-row">
+        Phrasing
+        <Choice label="Lead phrasing" items={['Auto', ...styles] as const}
+          value={settings.leadStyle} onChange={leadStyle => update({ leadStyle })}
+          render={v => v === 'Auto' && settings.leadStyle === 'Auto' ? 'Auto · ' + phrasingName(settings) : v} />
+      </div>}
       <div className="setting-row">
         {id === 'pads' ? 'Voicing' : 'Pattern'}
         <div className="flex items-center gap-2">
@@ -67,7 +88,9 @@ function TrackEditor({ id, track, edit }: TrackProps) {
   )
 }
 
-function Lane({ id, track, edit }: TrackProps) {
+function Lane({ id, settings, edit, update }: TrackProps) {
+  const track = settings.tracks[id]
+  const voice = voices[id][resolveVoice(settings, id)].name
   const { icon: Icon, name, color } = tracks[id]
   const [open, setOpen] = useState(false)
   return (
@@ -75,7 +98,7 @@ function Lane({ id, track, edit }: TrackProps) {
       <Popover open={open} onOpenChange={setOpen}>
         <div className="track-label">
           <button className="instrument" onClick={() => setOpen(!open)} aria-label={'Edit ' + name} aria-expanded={open}>
-            <Icon /><span>{name}</span>
+            <Icon /><span>{name}<small>{voice}</small></span>
           </button>
           <div className="mix-switches">
             {(['mute', 'solo'] as const).map(mode => {
@@ -96,7 +119,7 @@ function Lane({ id, track, edit }: TrackProps) {
             <Button variant="ghost" size="icon-sm" aria-label={name + ' settings'}><SlidersHorizontal /></Button>
           </PopoverTrigger>
         </div>
-        <TrackEditor id={id} track={track} edit={edit} />
+        <TrackEditor id={id} settings={settings} edit={edit} update={update} />
       </Popover>
     </div>
   )
@@ -165,16 +188,17 @@ const PianoRoll = memo(function PianoRoll({ song, zoom }: { song: Song; zoom: nu
 interface ArrangementProps {
   song: Song
   edit: EditTrack
+  update: EditSettings
   beat: number
   seek: (beat: number) => void
   playing: boolean
 }
 
-const Lanes = memo(function Lanes({ song, edit }: Pick<ArrangementProps, 'song' | 'edit'>) {
-  return trackIds.map(id => <Lane key={id} track={song.settings.tracks[id]} id={id} edit={edit} />)
+const Lanes = memo(function Lanes({ song, edit, update }: Pick<ArrangementProps, 'song' | 'edit' | 'update'>) {
+  return trackIds.map(id => <Lane key={id} settings={song.settings} id={id} edit={edit} update={update} />)
 })
 
-export function Arrangement({ song, edit, beat, seek, playing }: ArrangementProps) {
+export function Arrangement({ song, edit, update, beat, seek, playing }: ArrangementProps) {
   const [zoom, setZoom] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
   const { bars } = song.settings
@@ -223,7 +247,7 @@ export function Arrangement({ song, edit, beat, seek, playing }: ArrangementProp
         </div>
       </div>
       <div className="tracks">
-        <Lanes song={song} edit={edit} />
+        <Lanes song={song} edit={edit} update={update} />
         <div className="timeline" ref={scroll}>
           <div className="score" style={{ width: zoom * 100 + '%' }}
             onPointerDown={e => {

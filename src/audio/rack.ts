@@ -98,10 +98,9 @@ export function createRack(ctx: BaseAudioContext, initial: Settings, stem?: Trac
   }
   update(initial, false)
 
-  // Tempo edits change the release times of held notes. Fade out the old
-  // voices while retaining the delay and reverb tails on their shared buses.
-  function releaseVoices(settings: Settings) {
-    for (const id of trackIds) {
+  // Crossfade the changed channels. Keep their panners and effect tails live.
+  function releaseVoices(settings: Settings, ids: readonly TrackId[] = trackIds) {
+    for (const id of ids) {
       const channel = channels[id]
       const old = channel.gain
       old.gain.setTargetAtTime(0, ctx.currentTime, 0.012)

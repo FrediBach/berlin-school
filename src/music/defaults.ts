@@ -1,11 +1,14 @@
 import type { Settings, TrackSettings } from './types'
 
 function track(volume: number, pan: number, steps: number): TrackSettings {
-  return { volume, pan, steps, pattern: 1, mute: false, solo: false, octave: 0, direction: 'Forward', activity: 50 }
+  return { voice: 'Auto', volume, pan, steps, pattern: 1, mute: false, solo: false, octave: 0, direction: 'Forward', activity: 50 }
 }
 
 export function defaultSettings(): Settings {
   return {
+    version: 2,
+    leadStyle: 'Auto',
+    soundSeed: null,
     seed: 481516,
     root: 2,
     scale: 'Minor',

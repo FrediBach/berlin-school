@@ -1,45 +1,6 @@
 import type { Note, TrackId } from '../music/types'
-
-type PitchTrack = Exclude<TrackId, 'drums'>
-
-interface Patch {
-  oscillators: [OscillatorType, number, number][] // waveform, frequency ratio, gain
-  level: number
-  attack: number
-  decay: number
-  sustain: number
-  release: number
-  cutoff: number // relative to fundamental
-  resonance: number
-}
-
-const patches: Record<PitchTrack, Patch> = {
-  pulse: {
-    oscillators: [['sawtooth', 1, 0.64], ['square', 1.003, 0.36]],
-    level: 0.46, attack: 0.004, decay: 0.13, sustain: 0.36, release: 0.16,
-    cutoff: 9, resonance: 5,
-  },
-  counter: {
-    oscillators: [['triangle', 1, 0.74], ['sine', 2.005, 0.26]],
-    level: 0.47, attack: 0.006, decay: 0.19, sustain: 0.42, release: 0.26,
-    cutoff: 6, resonance: 2,
-  },
-  bass: {
-    oscillators: [['triangle', 1, 0.62], ['sawtooth', 0.998, 0.38]],
-    level: 0.46, attack: 0.007, decay: 0.22, sustain: 0.74, release: 0.11,
-    cutoff: 10, resonance: 3,
-  },
-  pads: {
-    oscillators: [['sawtooth', 0.995, 0.32], ['sawtooth', 1.004, 0.32], ['triangle', 1, 0.36]],
-    level: 0.23, attack: 0.9, decay: 1.6, sustain: 0.85, release: 2.6,
-    cutoff: 5, resonance: 1,
-  },
-  lead: {
-    oscillators: [['square', 1, 0.35], ['triangle', 0.997, 0.65]],
-    level: 0.4, attack: 0.065, decay: 0.38, sustain: 0.7, release: 0.53,
-    cutoff: 6, resonance: 3,
-  },
-}
+import { patches, type Patch } from './patches'
+import { kits, percussion } from './drums'
 
 // The same seed on each graph keeps previews, mix and individual stems in phase.
 export function noiseBuffer(context: BaseAudioContext, seconds: number, stereo = false) {
@@ -55,44 +16,58 @@ export function noiseBuffer(context: BaseAudioContext, seconds: number, stereo =
   return buffer
 }
 
-function percussion(bus: AudioNode, noise: AudioBuffer, note: Note, at: number) {
-  const { midi, velocity } = note
-  const ctx = bus.context
-  const kick = midi === 36
-  const snare = midi === 38
-  if (kick || snare) {
-    const osc = ctx.createOscillator()
-    const body = ctx.createGain()
-    osc.frequency.setValueAtTime(kick ? 157 : 235, at)
-    osc.frequency.exponentialRampToValueAtTime(kick ? 54 : 169, at + 0.045)
-    osc.frequency.exponentialRampToValueAtTime(kick ? 45 : 155, at + 0.35)
-    body.gain.setValueAtTime(0, at)
-    body.gain.linearRampToValueAtTime(velocity * (kick ? 0.79 : 0.32), at + 0.002)
-    body.gain.exponentialRampToValueAtTime(0.0001, at + (kick ? 0.49 : 0.19))
-    osc.connect(body).connect(bus)
-    osc.start(at)
-    osc.stop(at + 0.5)
-    if (kick) return
-  }
+// Centered, DC-free 20% duty pulse. The browser band-limits the harmonics
+// for each pitch and a context can share a single table across all voices.
+const pulses = new WeakMap<BaseAudioContext, PeriodicWave>()
 
-  const source = ctx.createBufferSource()
-  source.buffer = noise
-  const tone = ctx.createBiquadFilter()
-  tone.type = snare ? 'bandpass' : 'highpass'
-  tone.frequency.value = snare ? 2400 : 6800
-  const env = ctx.createGain()
-  const release = snare ? 0.34 : midi === 46 ? 0.42 : 0.086
-  env.gain.setValueAtTime(0, at)
-  env.gain.linearRampToValueAtTime(velocity * (snare ? 0.53 : 0.32), at + 0.002)
-  env.gain.exponentialRampToValueAtTime(0.0001, at + release)
-  source.connect(tone).connect(env).connect(bus)
-  source.start(at, (note.beat * 0.1237) % 0.5, release)
+function narrowPulse(ctx: BaseAudioContext) {
+  const cached = pulses.get(ctx)
+  if (cached) return cached
+  const harmonics = Float32Array.from({ length: 65 }, (_, i) => i ? Math.sin(i * Math.PI * 0.2) / i : 0)
+  const pulse = ctx.createPeriodicWave(harmonics, new Float32Array(harmonics.length))
+  pulses.set(ctx, pulse)
+  return pulse
 }
 
-export function voice(bus: AudioNode, noise: AudioBuffer, id: TrackId, note: Note, at: number, gate: number) {
-  if (id === 'drums') return percussion(bus, noise, note, at)
+function modulate(osc: OscillatorNode, patch: Patch, hz: number, velocity: number, at: number, end: number) {
+  if (!patch.fm) return
+  const [ratio, index, decay] = patch.fm
+  const ctx = osc.context
+  // Scale deviation in Hz with the modulator for consistent timbre across
+  // the keyboard. Taper the index near Nyquist to keep high leads clean.
+  const rate = hz * ratio
+  if (hz + rate >= ctx.sampleRate * 0.48) return
+  const mod = ctx.createOscillator()
+  const depth = ctx.createGain()
+  const peak = Math.min(index * rate * velocity, ctx.sampleRate * 0.48 - hz - rate)
+  mod.frequency.value = rate
+  depth.gain.setValueAtTime(peak, at)
+  depth.gain.exponentialRampToValueAtTime(peak * 0.01, at + decay)
+  mod.connect(depth).connect(osc.frequency)
+  mod.start(at)
+  mod.stop(end)
+}
+
+function intonation(osc: OscillatorNode, patch: Patch, at: number, end: number) {
+  const [start, glide] = patch.bend ?? [0, 0]
+  if (glide) {
+    osc.detune.setValueAtTime(start, at)
+    osc.detune.linearRampToValueAtTime(0, at + glide)
+  } else if (patch.vibrato) {
+    osc.detune.setValueAtTime(0, at)
+  }
+  if (patch.vibrato) {
+    const [depth, period] = patch.vibrato
+    for (let i = 1; at + i * period < end; i++) {
+      osc.detune.linearRampToValueAtTime(i % 2 ? depth : -depth, at + glide + i * period)
+    }
+  }
+}
+
+export function voice(bus: AudioNode, noise: AudioBuffer, id: TrackId, note: Note, at: number, gate: number, index: number) {
+  if (id === 'drums') return percussion(bus, noise, note, at, kits[index])
   const ctx = bus.context
-  const patch = patches[id]
+  const patch = patches[id][index]
   const hz = 440 * 2 ** ((note.midi - 69) / 12)
   const peak = patch.level * note.velocity
   const attack = Math.min(patch.attack, gate * 0.6)
@@ -113,20 +88,27 @@ export function voice(bus: AudioNode, noise: AudioBuffer, id: TrackId, note: Not
   filter.Q.value = patch.resonance
   filter.frequency.setValueAtTime(cutoff * 0.38, at)
   filter.frequency.exponentialRampToValueAtTime(cutoff, at + attack)
-  filter.frequency.exponentialRampToValueAtTime(Math.max(hz, cutoff * 0.29), at + attack + patch.decay)
+  filter.frequency.exponentialRampToValueAtTime(Math.max(hz, cutoff * (patch.restingCutoff ?? 0.29)), at + attack + patch.decay)
   filter.connect(amp)
 
-  for (const [type, ratio, weight] of patch.oscillators) {
+  if (patch.breath) {
+    const air = ctx.createBufferSource()
+    air.buffer = noise
+    air.loop = true
+    const gain = ctx.createGain()
+    gain.gain.value = patch.breath
+    air.connect(gain).connect(filter)
+    air.start(at, ((note.beat + note.midi) * 0.1237) % noise.duration)
+    air.stop(end)
+  }
+
+  for (const [i, [type, ratio, weight]] of patch.oscillators.entries()) {
     const osc = ctx.createOscillator()
-    osc.type = type
+    if (type === 'pulse') osc.setPeriodicWave(narrowPulse(ctx))
+    else osc.type = type
     osc.frequency.value = hz * ratio
-    if (id === 'lead') {
-      osc.detune.setValueAtTime(-24, at)
-      osc.detune.linearRampToValueAtTime(0, at + 0.09)
-      for (let i = 1; at + i * 0.105 < end; i++) {
-        osc.detune.linearRampToValueAtTime(i % 2 ? 6 : -6, at + 0.09 + i * 0.105)
-      }
-    }
+    intonation(osc, patch, at, end)
+    if (i === 0) modulate(osc, patch, hz * ratio, note.velocity, at, end)
     const mix = ctx.createGain()
     mix.gain.value = weight
     osc.connect(mix).connect(filter)

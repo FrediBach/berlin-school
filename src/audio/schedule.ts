@@ -1,4 +1,5 @@
 import { trackIds, type Note, type Song, type TrackId } from '../music/types'
+import { resolveVoice } from '../music/voices'
 import type { Rack } from './rack'
 import { voice } from './voices'
 
@@ -23,6 +24,7 @@ export function schedule(
   for (const id of trackIds) {
     if (options.stem && options.stem !== id) continue
     const notes = song.notes[id]
+    const patch = resolveVoice(song.settings, id)
     const bus = rack.channels[id].gain
     const resume = options.resumeHeld && id !== 'drums'
     for (let i = resume ? 0 : firstAt(notes, from); i < notes.length; i++) {
@@ -31,7 +33,7 @@ export function schedule(
       const onset = Math.max(from, note.beat)
       const gate = (note.beat + note.duration - onset) * seconds
       if (gate > 0 && note.velocity > 0) {
-        voice(bus, rack.noise, id, note, zero + onset * seconds, gate)
+        voice(bus, rack.noise, id, note, zero + onset * seconds, gate, patch)
       }
     }
   }

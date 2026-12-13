@@ -37,6 +37,10 @@ const modes: Record<Scale, Mode> = {
   },
 }
 
+export function scaleIntervals(scale: Scale): readonly number[] {
+  return modes[scale].intervals
+}
+
 export interface Chord {
   bass: number
   third: number
@@ -62,7 +66,7 @@ function chordAt(root: number, mode: Mode, degree: number): Chord {
   }
 }
 
-export function harmony(settings: Settings, random: () => number) {
+function classicHarmony(settings: Settings, random: () => number) {
   const mode = modes[settings.scale]
   const patterns = mode.progressions
   const main = Math.floor(random() * patterns.length)
@@ -78,5 +82,38 @@ export function harmony(settings: Settings, random: () => number) {
     }
   }
   bars[settings.bars - 1] = bars[0]
+  return bars
+}
+
+// Eight-bar harmonic rhythms, from steady changes to long pedals and quick
+// turnarounds. At low variation each phrase stretches across sixteen bars.
+const rhythms = [[2, 2, 2, 2], [3, 1, 2, 2], [4, 2, 1, 1], [1, 1, 2, 4], [2, 1, 3, 2], [1, 3, 1, 3]]
+
+export function harmony(settings: Settings, random: () => number) {
+  if (settings.version === 1) return classicHarmony(settings, random)
+  const mode = modes[settings.scale]
+  const patterns = mode.progressions
+  const primary = Math.floor(random() * patterns.length)
+  const reply = (primary + 1 + Math.floor(random() * (patterns.length - 1))) % patterns.length
+  const rotation = random() < .5 ? 0 : 1 + Math.floor(random() * 3)
+  const rhythm = Math.floor(random() * rhythms.length)
+  const stretch = settings.variation < 25 && settings.bars >= 16 ? 2 : 1
+  const bars: Chord[] = []
+  for (let phrase = 0; bars.length < settings.bars; phrase++) {
+    const answer = phrase % 2 === 1 && random() < settings.variation / 60
+    const progression = patterns[answer ? reply : primary]
+    const lengths = rhythms[answer ? (rhythm + 1) % rhythms.length : rhythm]
+    for (let i = 0; i < progression.length; i++) {
+      const degree = progression[(i + (answer ? 0 : rotation)) % progression.length]
+      const chord = chordAt(settings.root, mode, degree)
+      const length = lengths[i] * stretch
+      const pickup = length > 1 && random() < (settings.variation - 45) / 55
+      for (let j = 0; j < length; j++) {
+        bars.push(pickup && j === length - 1
+          ? chordAt(settings.root, mode, patterns[reply][(i + 2) % 4]) : chord)
+      }
+    }
+  }
+  bars[settings.bars - 1] = chordAt(settings.root, mode, 0)
   return bars
 }

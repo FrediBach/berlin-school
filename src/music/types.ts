@@ -1,3 +1,5 @@
+import type { Style } from './styles'
+
 export const trackIds = ['pulse', 'counter', 'bass', 'pads', 'lead', 'drums'] as const
 export type TrackId = (typeof trackIds)[number]
 export const scales = ['Minor', 'Major', 'Dorian', 'Phrygian', 'Mixolydian', 'Pentatonic', 'Harmonic minor'] as const
@@ -6,6 +8,7 @@ export const directions = ['Forward', 'Reverse', 'Pendulum', 'Random'] as const
 export type Direction = (typeof directions)[number]
 
 export interface TrackSettings {
+  voice: 'Auto' | number // index within the track's patch bank
   volume: number // 0..100
   mute: boolean
   solo: boolean
@@ -19,6 +22,9 @@ export interface TrackSettings {
 }
 
 export interface Settings {
+  version: 1 | 2
+  leadStyle: 'Auto' | Style
+  soundSeed: number | null // null follows the song seed
   seed: number // positive integer
   bpm: number
   root: number // C=0

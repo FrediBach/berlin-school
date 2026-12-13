@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { roots, time } from '@/lib/utils'
 import type { Project } from '@/hooks/useProject'
 import { isAudible, trackIds, type Song, type TrackId } from '@/music/types'
+import { phrasingName } from '@/music/styles'
+import { resolveVoice, voices } from '@/music/voices'
 import type { ExportFormat } from '@/export'
 
 const formats = {
@@ -126,6 +128,9 @@ export function LibraryDialog({ library, load, remove, close, save, saved }: {
                 <div className="font-medium truncate">{title}</div>
                 <div className="text-xs text-muted-foreground mt-1">
                   {roots[settings.root]} {settings.scale} · {settings.bpm} BPM · {settings.bars} bars · {settings.seed}
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  {phrasingName(settings)} #{settings.tracks.lead.pattern} · {voices.lead[resolveVoice(settings, 'lead')].name} · {voices.pulse[resolveVoice(settings, 'pulse')].name}
                 </div>
               </button>
               {removing === i ? <>

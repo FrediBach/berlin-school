@@ -7,7 +7,7 @@ import { Arrangement } from './components/Arrangement'
 import { Deck } from './components/Deck'
 import { Generator } from './components/Generator'
 import { ExportDialog, LibraryDialog } from './components/ProjectDialogs'
-import { freshSeed, nameFor, useProject } from './hooks/useProject'
+import { useProject } from './hooks/useProject'
 import { useTransport } from './hooks/useTransport'
 
 export function App() {
@@ -18,11 +18,11 @@ export function App() {
   const [storageError, setStorageError] = useState(false)
 
   const { seek } = transport
+  const { generate: nextSong, shuffleMelody, shuffleVoices } = session
   const generate = useCallback(() => {
-    const seed = freshSeed(project.title)
-    editProject(nameFor(seed), seed)
+    nextSong()
     seek(0)
-  }, [project.title, editProject, seek])
+  }, [nextSong, seek])
 
   function save() {
     if (savedIndex !== -1) setDialog('library')
@@ -71,9 +71,10 @@ export function App() {
         <div className="workspace">
           <Deck project={project} edit={editProject} saved={savedIndex !== -1} bookmark={save}
             update={update} transport={transport} />
-          <Generator settings={project.settings} update={update} generate={generate} />
+          <Generator settings={project.settings} update={update} generate={generate}
+            shuffleMelody={shuffleMelody} shuffleVoices={shuffleVoices} />
         </div>
-        <Arrangement song={song} edit={updateTrack} beat={transport.beat} seek={transport.seek} playing={transport.playing} />
+        <Arrangement song={song} edit={updateTrack} update={update} beat={transport.beat} seek={transport.seek} playing={transport.playing} />
         <footer>
           <div className="meter" aria-hidden>
             {[left, right].map((level, i) => <div key={i}><span style={{ width: Math.sqrt(level) * 100 + '%' }} /></div>)}

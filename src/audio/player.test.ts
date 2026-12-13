@@ -92,3 +92,40 @@ it('coalesces rapid scrubbing and cancels pending playback on stop', async () =>
   expect(player.isPlaying()).toBe(false)
   player.dispose()
 })
+
+it('refreshes only the edited track through the end of the queue, including a loop wrap', async () => {
+  const player = new Player()
+  player.setLoop(true)
+  const settings = structuredClone(song.settings)
+  settings.tracks.pads.voice = 0
+  await player.play(compose(settings), 31.8)
+  vi.advanceTimersByTime(45)
+  const queue = vi.mocked(schedule).mock.calls
+  const end = queue.at(-1)![4]
+  vi.mocked(schedule).mockClear()
+  const edit = structuredClone(settings)
+  edit.tracks.pads.voice = 4
+  player.setSong(compose(edit))
+  const resumed = vi.mocked(schedule).mock.calls
+  expect(resumed).toHaveLength(2)
+  expect(resumed[0][3]).toBeCloseTo(31.84)
+  expect(resumed[0][5]).toEqual({ stem: 'pads', resumeHeld: true })
+  expect(resumed[1][4]).toBe(end)
+  expect(resumed[1][5]).toEqual({ stem: 'pads' })
+  expect(createRack).toHaveBeenCalledTimes(1)
+  player.dispose()
+})
+
+it('replaces the current lead phrase without restarting other parts', async () => {
+  const player = new Player()
+  await player.play(song, 4)
+  vi.advanceTimersByTime(225)
+  vi.mocked(schedule).mockClear()
+  const settings = structuredClone(song.settings)
+  settings.leadStyle = 'Syncopated'
+  player.setSong(compose(settings))
+  expect(schedule).toHaveBeenCalledOnce()
+  expect(vi.mocked(schedule).mock.calls[0][5]).toEqual({ stem: 'lead', resumeHeld: true })
+  expect(player.getBeat()).toBeCloseTo(4.4)
+  player.dispose()
+})

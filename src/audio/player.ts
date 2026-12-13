@@ -1,4 +1,5 @@
-import { trackIds, type Song } from '../music/types'
+import { trackIds, type Song, type TrackId } from '../music/types'
+import { resolveVoice } from '../music/voices'
 import { createRack, type Rack } from './rack'
 import { schedule } from './schedule'
 
@@ -87,13 +88,12 @@ export class Player {
     }
     const a = old.settings
     const b = song.settings
-    if (a.root !== b.root || a.scale !== b.scale || a.seed !== b.seed || a.bars !== b.bars
-      || trackIds.some(id => a.tracks[id].octave !== b.tracks[id].octave)) {
+    if (a.root !== b.root || a.scale !== b.scale || a.seed !== b.seed || a.bars !== b.bars || a.version !== b.version) {
       // Release held chords from the old harmony and pick up the new ones.
       this.begin(song, beat % song.totalBeats)
       return
     }
-    if (a.bpm !== b.bpm || a.variation !== b.variation || a.tracks.pads.pattern !== b.tracks.pads.pattern) {
+    if (a.bpm !== b.bpm || a.variation !== b.variation) {
       this.zero += beat * (60 / a.bpm - 60 / b.bpm)
       window.clearTimeout(this.transition)
       this.transition = window.setTimeout(() => {
@@ -103,7 +103,17 @@ export class Player {
         this.tick(true)
       }, 180)
     }
-    this.rack.update(b)
+    const changed = trackIds.filter(id =>
+      resolveVoice(a, id) !== resolveVoice(b, id)
+      || a.tracks[id].octave !== b.tracks[id].octave
+      || a.tracks[id].pattern !== b.tracks[id].pattern
+      || (id === 'lead' && a.leadStyle !== b.leadStyle))
+    if (changed.length) {
+      this.rack.releaseVoices(b, changed)
+      for (const id of changed) this.tick(true, id)
+    } else {
+      this.rack.update(b)
+    }
   }
 
   getBeat() {
@@ -155,7 +165,7 @@ export class Player {
 
   // The timer only fills the queue. All onset times, including the next
   // downbeat when looping, are scheduled against the Web Audio clock.
-  private tick(resumeHeld = false) {
+  private tick(resumeHeld = false, requeue?: TrackId) {
     const { rack, context, song } = this
     if (!context || !rack || !song) return
     const seconds = 60 / song.settings.bpm
@@ -177,12 +187,14 @@ export class Player {
       head -= wrapped
       this.position = 0
     }
-    const from = Math.max(this.cursor, head)
-    const until = head + (document.hidden ? 1.4 : 0.18) / seconds
+    // A patch edit replaces only that track's pre-scheduled notes, from
+    // the current playhead up to the unchanged end of the shared queue.
+    const from = Math.max(requeue ? this.position : this.cursor, head)
+    const until = requeue ? this.cursor : head + (document.hidden ? 1.4 : 0.18) / seconds
     if (from >= until) return
-    if (from < length) schedule(rack, song, this.zero, from, Math.min(until, length), { resumeHeld })
+    if (from < length) schedule(rack, song, this.zero, from, Math.min(until, length), { resumeHeld, stem: requeue })
     if (this.loop && until > length) {
-      schedule(rack, song, this.zero + length * seconds, Math.max(0, from - length), until - length)
+      schedule(rack, song, this.zero + length * seconds, Math.max(0, from - length), until - length, { stem: requeue })
     }
     this.cursor = until
   }

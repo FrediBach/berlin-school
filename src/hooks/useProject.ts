@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { compose } from '@/music/compose'
+import { freshSeed, newMelody } from '@/music/variation'
 import { defaultSettings } from '@/music/defaults'
 import { trackIds, type Settings, type TrackId, type TrackSettings } from '@/music/types'
 
@@ -26,12 +27,18 @@ export function nameFor(seed: number) {
   return first[i] + suffix
 }
 
-export function freshSeed(title: string) {
-  let seed: number
-  do {
-    seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1
-  } while (nameFor(seed) === title)
-  return seed
+function entropy() {
+  return crypto.getRandomValues(new Uint32Array(1))[0]
+}
+
+// Saved projects from the first release contain the original settings only.
+// Keep their old scoring and patches until the user asks for another seed.
+function restore(entry: Project): Project {
+  const { title, settings } = entry
+  if (settings.version) return entry
+  const tracks = defaultSettings().tracks
+  for (const id of trackIds) tracks[id] = { ...tracks[id], ...settings.tracks[id] }
+  return { title, settings: { ...settings, tracks, version: 1, soundSeed: null, leadStyle: 'Auto' } }
 }
 
 const storageKey = 'klangwerk.library.v1'
@@ -40,7 +47,7 @@ function readLibrary(): Project[] {
   try {
     const items = JSON.parse(localStorage.getItem(storageKey) || '[]')
     if (Array.isArray(items)) {
-      return items.filter(item => typeof item?.title === 'string' && trackIds.every(id => item.settings?.tracks?.[id]))
+      return items.filter(item => typeof item?.title === 'string' && trackIds.every(id => item.settings?.tracks?.[id])).map(restore)
     }
   } catch { /* Private browsing may block storage. */ }
   return []
@@ -87,8 +94,17 @@ export function useProject() {
     past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1),
   } : h)
   const editProject = useCallback((title: string, seed: number) => change(p => ({
-    title, settings: { ...p.settings, seed },
+    title, settings: seed === p.settings.seed ? p.settings : { ...p.settings, seed, version: 2, soundSeed: null },
   })), [change])
+  const generate = useCallback(() => {
+    let seed = freshSeed(settings, 'song', entropy())
+    while (nameFor(seed) === project.title) seed = freshSeed(settings, 'song', seed + 1)
+    editProject(nameFor(seed), seed)
+  }, [editProject, project.title, settings])
+  const shuffleVoices = useCallback(() => {
+    update({ soundSeed: freshSeed(settings, 'voices', entropy()) })
+  }, [settings, update])
+  const shuffleMelody = useCallback(() => update(newMelody(settings)), [settings, update])
   const load = (p: Project) => change(() => p)
 
   const saveLibrary = (next: Project[]) => {
@@ -108,7 +124,7 @@ export function useProject() {
   const save = () => savedIndex !== -1 || saveLibrary([project, ...library])
 
   return { project, song, update, updateTrack, editProject, load, undo, redo, canUndo: !!past.length, canRedo: !!future.length,
-    library, save, remove, savedIndex }
+    library, save, remove, savedIndex, generate, shuffleVoices, shuffleMelody }
 }
 
 export type EditSettings = ReturnType<typeof useProject>['update']
