@@ -1,15 +1,45 @@
-import { useRef, useState } from 'react'
-import { AudioLines, Check, Copy, Download, Files, Heart, Piano, Trash2 } from 'lucide-react'
-import { Choice } from './Controls'
+import { lazy, Suspense, useRef, useState } from 'react'
+import { AudioLines, Check, CircleHelp, Copy, Download, Files, Heart, Piano, Trash2 } from 'lucide-react'
+import { Choice, Hint } from './Controls'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog'
 import { roots, time } from '@/lib/utils'
 import type { Project } from '@/hooks/useProject'
 import { isAudible, trackIds, type Song, type TrackId } from '@/music/types'
 import { phrasingName } from '@/music/styles'
 import { resolveVoice, voices } from '@/music/voices'
 import type { ExportFormat } from '@/export'
+import type { GuideProps } from './HelpGuide'
+
+const HelpGuide = lazy(() => import('./HelpGuide'))
+
+export function HelpDialog({ open, onOpenChange, ...guide }: GuideProps & {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [index, setIndex] = useState(0)
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <Hint label="Help (?)">
+        <DialogTrigger asChild>
+          <Button className="help-trigger" variant="ghost" size="sm" aria-label="Help" aria-keyshortcuts="?">
+            <CircleHelp /><span>Help</span>
+          </Button>
+        </DialogTrigger>
+      </Hint>
+      <DialogContent className="help-dialog gap-0 p-0 sm:max-w-[54rem]">
+        <DialogTitle><img alt="" src="/mark.svg" />Help &amp; listening guide</DialogTitle>
+        <DialogDescription className="sr-only">
+          Explore the music, follow your song and learn the controls. Choose a help topic to begin.
+        </DialogDescription>
+        <Suspense fallback={<p role="status" className="p-6 text-muted-foreground">Loading help…</p>}>
+          <HelpGuide {...guide} index={index} setIndex={setIndex} />
+        </Suspense>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 export function ShareDialog({ url, close }: { url: string; close: () => void }) {
   const input = useRef<HTMLInputElement>(null)

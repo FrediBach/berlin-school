@@ -6,7 +6,7 @@ import { Hint } from './components/Controls'
 import { Arrangement } from './components/Arrangement'
 import { Deck } from './components/Deck'
 import { Generator } from './components/Generator'
-import { ExportDialog, LibraryDialog, ShareDialog } from './components/ProjectDialogs'
+import { ExportDialog, HelpDialog, LibraryDialog, ShareDialog } from './components/ProjectDialogs'
 import { readShare, shareUrl } from './lib/share'
 import { useProject } from './hooks/useProject'
 import { useTransport } from './hooks/useTransport'
@@ -18,7 +18,7 @@ export function App() {
   const session = useProject(initial)
   const { project, song, update, updateTrack, editProject, undo, redo, canUndo, canRedo, saved } = session
   const transport = useTransport(session)
-  const [dialog, setDialog] = useState<'library' | { url: string } | { song: Song; title: string } | null>(null)
+  const [dialog, setDialog] = useState<'help' | 'library' | { url: string } | { song: Song; title: string } | null>(null)
   const [storageError, setStorageError] = useState(false)
 
   const { seek } = transport
@@ -42,6 +42,9 @@ export function App() {
       e.preventDefault()
       if (e.shiftKey) redo()
       else undo()
+    } else if (e.key === '?') {
+      e.preventDefault()
+      setDialog('help')
     } else if (e.code === 'Space' && !(e.target instanceof Element && e.target.matches('button:focus-visible'))) {
       e.preventDefault()
       void transport.toggle()
@@ -77,6 +80,8 @@ export function App() {
           <div className="brand"><img alt="" src="/mark.svg" />Berlin School App</div>
           <div className="byline">Algorithmic song generator (math, not AI)</div>
           <div className="history">
+            <HelpDialog open={dialog === 'help'} onOpenChange={open => setDialog(open ? 'help' : null)}
+              title={project.title} song={song} transport={transport} />
             <Hint label="Undo"><Button aria-label="Undo" size="icon-sm" variant="ghost" disabled={!canUndo} onClick={undo}><Undo2 /></Button></Hint>
             <Hint label="Redo"><Button aria-label="Redo" size="icon-sm" variant="ghost" disabled={!canRedo} onClick={redo}><Redo2 /></Button></Hint>
           </div>
@@ -110,7 +115,7 @@ export function App() {
         <span className="copyright">© 2026 <a href="https://fredibach.com/" target="_blank" rel="noopener noreferrer">Fredi Bach</a></span>
         <div className="shortcuts"><kbd>Space</kbd> Play / pause <kbd>G</kbd> Generate</div>
       </footer>
-      {dialog && dialog !== 'library' && ('url' in dialog
+      {dialog && typeof dialog === 'object' && ('url' in dialog
         ? <ShareDialog url={dialog.url} close={close} />
         : <ExportDialog {...dialog} close={close} />)}
       {dialog === 'library' && <LibraryDialog library={session.library} close={close} save={save}

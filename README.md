@@ -15,6 +15,8 @@ npm run dev
 
 Open the local URL printed by Vite. Press **Play** to start the audio engine. The initial song, *Nachtfahrt*, runs for 64 bars at 96 BPM in D minor.
 
+Open **Help** with the question mark in the header or press **?**. The **Listening guide** follows the current song. Press Play and choose a section to hear it. **Berlin School** has an interactive pattern example that leaves your song unchanged. **History & listening** traces the style back to West Berlin and links to three recordings.
+
 During playback, the gold ring shows the stereo mix from bass at the bottom to treble at the top. The contours move in time with the song and respond to the strength of each frequency range. Pause or enable reduced motion on your device to keep the artwork still.
 
 ## Share a song
@@ -65,6 +67,8 @@ In *Nachtfahrt*, listen for the open fifth at the start, then the pulse and bass
 | G | Generate a new song (keyboard shortcut) |
 | Ctrl or ⌘ + Z | Undo |
 | Ctrl or ⌘ + Shift + Z | Redo |
+| ? | Open Help |
+| Esc | Close a dialog or menu |
 
 ## Play the drum machines
 

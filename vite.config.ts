@@ -8,8 +8,15 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     rolldownOptions: {
-      // Cache the instrument models separately without delaying the first note.
-      output: { codeSplitting: { groups: [{ name: 'instruments', test: /\/src\/audio\/voices\.ts$/ }] } },
+      // Cache instrument models and shared dialog primitives separately from the app.
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'instruments', test: /\/src\/audio\/voices\.ts$/ },
+            { name: 'dialogs', test: /\/@radix-ui\/react-dialog\// },
+          ],
+        },
+      },
     },
   },
 })
